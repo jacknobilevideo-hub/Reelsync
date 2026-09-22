@@ -353,7 +353,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · MULTI</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · REELS</div>
     </div>
   </div>
 
@@ -655,8 +655,9 @@ var CONFIG = {
   // Reel su cui si imposta il numero toccando lo schermo: il primo per le
   // decine, il secondo per le unità (1 = primo reel del feed).
   keypadReels:  [5, 6],
-  // Video da mostrare su quei due reel (finché non esistono, resta il video normale).
-  keypadVideos: ['video/tastierino_decine.mp4', 'video/tastierino_unita.mp4'],
+  // Video da mostrare su quei due reel (finché non esistono, resta il video normale):
+  // il primo è la colazione (decine), il secondo la credenza (unità).
+  keypadVideos: ['video/tastierino_5_colazione.mp4', 'video/tastierino_6_credenza.mp4'],
   keypadMax:    99,     // numero massimo impostabile (tastierino e pannello)
   // Confini delle righe, in frazione dell'altezza dello schermo: sopra il primo
   // il tocco è ignorato; poi riga 1-2-3 (tre colonne); infine la riga dello 0.
