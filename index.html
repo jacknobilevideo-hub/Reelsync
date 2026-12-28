@@ -368,7 +368,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · CODICE18</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · CODICE19</div>
     </div>
   </div>
 
@@ -525,6 +525,9 @@
      lì. I tocchi su di essi li riconosce handleTap() dalla posizione. */
   #info, #sidebar, #top-bar, #top-icons { pointer-events:none; }
   .code-big { flex-wrap:wrap; justify-content:center; }
+  .code-big.medio { gap:7px; } .code-big.medio .code-letter { width:46px; height:60px; font-size:30px; border-radius:12px; }
+  .code-big.lungo { gap:5px; } .code-big.lungo .code-letter { width:29px; height:42px; font-size:20px; border-radius:8px; }
+  .panel-code-row { flex-wrap:wrap; }
   #code-edit { display:none; width:100%; max-width:320px; margin-top:6px; }
   #code-edit.open { display:block; }
   #code-input { width:100%; padding:13px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08);
@@ -1741,7 +1744,7 @@ function showCodeScreen(code){
   $('code-dot').classList.remove('live');
   $('code-status').textContent = 'In attesa dello spettatore…';
 
-  var cd = $('code-display'); cd.innerHTML='';
+  var cd = $('code-display'); cd.innerHTML=''; cd.className = 'code-big' + (code.length>6 ? ' lungo' : code.length>4 ? ' medio' : '');
   code.split('').forEach(function(ch){ var d=document.createElement('div'); d.className='code-letter'; d.textContent=ch; cd.appendChild(d); });
 
   var web = location.origin && location.origin.indexOf('http')===0;
@@ -1850,8 +1853,8 @@ function initMagoFeed(code){
     var cs = currentSlide(); if (cs) $('ov-likes').textContent = ytNum(cs.dataset.likes);
     var fromIdx = feed.getIdx();
     coincIdx = fromIdx + selectedNum - 1;
-    // reel "diverso" del mago: sfondo caldo, numero 1-20 (≠ da quello dello spettatore)
-    feed.patch(fromIdx, selectedNum, condivisiDi(code, run), mVids[mVids.length-1], mFill);
+    // reel "diverso": il reel del mago che sarebbe venuto comunque a quel punto (mai uguale a quello dello spettatore)
+    feed.patch(fromIdx, selectedNum, condivisiDi(code, run), videos[coincIdx+1] || mFill[(coincIdx+1) % mFill.length], mFill);
     actT0 = Date.now(); actN = selectedNum; sendActivate();
   }
   // L'attivazione viene ripetuta finché il telefono dello spettatore non risponde
@@ -2010,7 +2013,8 @@ function initSpettFeed(code){
   var ready  = !old;
   function save(){ if (ready) memSave('spett', { code:code, id:myId, nato:nato, act:act, idx:feed.getIdx() }); }
   var feed = mountFeed(videos, function(i){ if (!ready) return; hist.push({ t:Date.now(), i:i }); save(); });
-  function apply(){ feed.patch(act.from, act.n, condivisiDi(code, act.run), sVids[sVids.length-1], sFill); }   // reel "diverso": sfondo freddo, 21-40
+  var miei = sVids.concat(sFill);
+  function apply(){ feed.patch(act.from, act.n, condivisiDi(code, act.run), miei[(act.from+act.n) % miei.length], sFill); }
   if (old){
     if (act) apply();
     var back = function(){ feed.goTo(old.idx); };
