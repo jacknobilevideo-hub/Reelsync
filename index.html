@@ -362,7 +362,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · VELOCE16</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · VELOCE17</div>
     </div>
   </div>
 
@@ -525,6 +525,10 @@
      sinistra. Normale = niente; lampeggia = armato (conto alla rovescia);
      attenuato fisso = coincidenza pronta. Nessun elemento aggiunto. */
   /* armato: i tre puntini lampeggiano tutti insieme · ricevuto: quello al centro diventa rosso */
+  /* ombra scura dietro le icone in alto: si leggono anche sopra un'immagine chiara */
+  .top-ic { filter:drop-shadow(0 0 1.5px rgba(0,0,0,.85)) drop-shadow(0 1px 4px rgba(0,0,0,.55)); }
+  .video-slide::after { content:''; position:absolute; left:0; right:0; top:0; height:96px; z-index:1; pointer-events:none;
+    background:linear-gradient(to bottom, rgba(0,0,0,.5), rgba(0,0,0,0)); }
   #mago-dot.spy-blink { animation:spyblink .8s ease-in-out infinite; }
   #mago-dot.spy-ready .centro { fill:#ff0033; r:3px; }
   @keyframes spyblink { 0%,100%{opacity:1} 50%{opacity:0} }
