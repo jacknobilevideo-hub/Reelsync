@@ -362,7 +362,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · CANALE15</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · VELOCE16</div>
     </div>
   </div>
 
@@ -376,7 +376,7 @@
     </div>
     <div id="top-icons">
       <svg class="top-ic" viewBox="0 0 24 24" fill="#fff"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-      <svg class="top-ic" viewBox="0 0 24 24" fill="#fff"><circle cx="12" cy="5" r="2"/><circle id="mago-dot" cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>
+      <svg class="top-ic" viewBox="0 0 24 24" fill="#fff"><g id="mago-dot"><circle cx="12" cy="5" r="2"/><circle class="centro" cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></g></svg>
     </div>
 
     <div id="sidebar" class="overlay">
@@ -524,9 +524,10 @@
   /* Spia segreta del mago: è il triangolino bianco dentro il logo in alto a
      sinistra. Normale = niente; lampeggia = armato (conto alla rovescia);
      attenuato fisso = coincidenza pronta. Nessun elemento aggiunto. */
-  #mago-dot.spy-blink { animation:spyblink 1s ease-in-out infinite; }
-  #mago-dot.spy-ready { opacity:.4; }
-  @keyframes spyblink { 0%,100%{opacity:1} 50%{opacity:.06} }
+  /* armato: i tre puntini lampeggiano tutti insieme · ricevuto: quello al centro diventa rosso */
+  #mago-dot.spy-blink { animation:spyblink .8s ease-in-out infinite; }
+  #mago-dot.spy-ready .centro { fill:#ff0033; r:3px; }
+  @keyframes spyblink { 0%,100%{opacity:1} 50%{opacity:0} }
 
   /* Barra di avanzamento rossa in fondo al video, come su Shorts */
   #yt-progress { position:absolute; left:0; right:0; bottom:calc(50px + env(safe-area-inset-bottom));
@@ -1078,6 +1079,11 @@ function createSlide(v, pos){
   // fermo immagine sotto il video: lo schermo non è mai vuoto, neanche se il video tarda
   if (kc && kc.kind==='video') s.querySelector('.slide-grad').style.background = 'url("'+CUPCAKE_FOTO+'") center/cover';
   if (kc && kc.kind==='gatti') buildGatti(s);
+  if (!kc && v.video && /\/r\d+\.mp4$/.test(v.video)){
+    s.dataset.foto = v.video.replace('.mp4','.jpg');
+    if ((pos||0)<5) fotoDi(s);
+    var gr=s.querySelector('.slide-grad'); gr.style.background='url("'+s.dataset.foto+'") center/cover '+s.dataset.c1; gr.style.animation='none';
+  }
   if (v.hook && !kc){                                    // la frase scritta sul video
     var hk=document.createElement('div'); hk.className='hook hook-'+(v.st||'a'); hk.style.top=(v.hy||15)+'%';
     var hs=document.createElement('span'); hs.textContent=v.hook; hk.appendChild(hs); s.appendChild(hk);
@@ -1179,88 +1185,123 @@ function updateOverlay(idx){
   if (_paused){ _paused=false; $('pause-icon').classList.remove('show'); }
 }
 
-/* ───────── VIDEO: attiva/disattiva ───────── */
+/* ───────── VIDEO: uno solo, riusato da un reel all'altro ─────────
+   L'elemento <video> è SEMPRE lo stesso e si sposta sul reel attivo: iPhone non
+   deve crearne altri e, una volta sbloccato da un tocco (risparmio energetico),
+   resta sbloccato per tutti i reel che seguono. */
+var _vid=null, _turno=0;
+function altPath(u){ return (u.indexOf('video/')===0) ? u.replace('video/','') : ('video/'+u); }
+function slideUrl(sl){
+  if (!sl) return null;
+  if (sl.dataset.kpurl){ var k=_kpUrl[+sl.dataset.kp]; return typeof k==='string' ? k : sl.dataset.kpurl; }
+  return sl.dataset.vidurl || null;
+}
+function makeVid(){
+  var v=document.createElement('video'); v.className='slide-vid';
+  v.muted=true; v.loop=true; v.playsInline=true;
+  ['muted','playsinline','webkit-playsinline','disableremoteplayback'].forEach(function(a){ v.setAttribute(a,''); });
+  v.setAttribute('preload','auto');
+  v.addEventListener('timeupdate', function(){                // barra di avanzamento rossa
+    var f=$('yt-progress-fill');
+    if (f && v.duration) f.style.width = Math.min(100, v.currentTime/v.duration*100) + '%';
+  });
+  return v;
+}
 function activateVideo(slide){
   if (!CONFIG.videosEnabled || !slide) return;
-  var vid = slide.querySelector('.slide-vid');
-  if (!vid){
-    // crea il video SOLO ora (uno alla volta nel DOM → iPhone felice)
-    vid = document.createElement('video');
-    vid.className = 'slide-vid';
-    vid.muted = true; vid.loop = true; vid.playsInline = true;
-    vid.setAttribute('muted',''); vid.setAttribute('playsinline',''); vid.setAttribute('webkit-playsinline','');
-    vid.setAttribute('preload','auto');
-    var baseUrl = slide.dataset.vidurl;
-    // Percorsi da provare in ordine. Robustezza: se non trova il video dove
-    // indicato, prova l'altra posizione (accanto all'index oppure in video/).
-    // Per i reel del tastierino prova prima il video dedicato e, se non esiste
-    // ancora, ricade sul video normale. Solo dopo tutti → resta il gradiente.
-    var alt = function(u){ return (u.indexOf('video/')===0) ? u.replace('video/','') : ('video/'+u); };
-    var cands = [];
-    if (slide.dataset.kpurl){
-      var kres = _kpUrl[+slide.dataset.kp];             // esito della verifica fatta all'avvio
-      if (typeof kres === 'string') cands.push(kres);   // esiste: vado dritto
-      else if (kres !== false) cands.push(slide.dataset.kpurl, alt(slide.dataset.kpurl)); // non ancora verificato
-      // se è false (non esiste) salto direttamente al video normale
-    }
-    // I reel del numero, senza il loro filmato, restano sulla foto: gli sfondi normali non c'entrano.
-    if (!slide.dataset.kpurl) cands.push(baseUrl, alt(baseUrl));
-    else if (!cands.length) cands.push(slide.dataset.kpurl);
-    var ci = 0;
-    vid.addEventListener('error', function(){
-      ci++;
-      if (ci < cands.length){
-        vid.classList.remove('failed');
-        vid.src = cands[ci];
-        try { vid.load(); } catch(e){}                   // Safari: ripartenza esplicita dopo un errore
-        vid.play().catch(function(){});
-      } else {
-        vid.classList.add('failed');
-      }
-    });
-    vid.addEventListener('canplay', function(){
-      vid.classList.add('ready'); slide.classList.add('vid-on');   // il video copre lo sfondo: sfondo fermo
-      // precarico i due reel successivi SOLO ora, per non rubare banda al video corrente
-      var n1 = slide.nextElementSibling; prefetchVideo(n1); if (n1) prefetchVideo(n1.nextElementSibling);
-    }, { once:true });
-    // barra di avanzamento rossa (solo per il video attivo)
-    vid.addEventListener('timeupdate', function(){
-      var f = $('yt-progress-fill');
-      if (f && vid.duration) f.style.width = Math.min(100, vid.currentTime/vid.duration*100) + '%';
-    });
-    vid.src = cands[0];
-    slide.insertBefore(vid, slide.querySelector('.slide-vignette'));
+  if (!_vid) _vid=makeVid();
+  if (_vid.parentNode===slide){                               // è già qui: lo faccio solo ripartire
+    if (_vid.paused && !_paused) _vid.play().catch(function(){});
+    return;
   }
-  var p = vid.play();
-  if (p && p.then) p.then(function(){ vid.classList.add('ready'); slide.classList.add('vid-on'); }).catch(function(){});
+  var v=_vid, turno=++_turno, u=slideUrl(slide), cands=[], ci=0, fatto=false;
+  if (v.parentNode){ v.parentNode.classList.remove('vid-on'); try { v.pause(); } catch(e){} }
+  v.classList.remove('ready','failed');
+  if (v.getAttribute('src')){ v.removeAttribute('src'); try { v.load(); } catch(e){} }   // mai un'immagine del reel di prima
+  slide.insertBefore(v, slide.querySelector('.slide-vignette'));
+  function mostra(){
+    if (turno!==_turno || fatto) return; fatto=true;
+    v.classList.add('ready'); slide.classList.add('vid-on');  // il video copre lo sfondo: sfondo fermo
+    precarica(slide);                                         // solo ora: la banda serviva a questo reel
+  }
+  function parti(){
+    if (turno!==_turno) return;
+    v.src=cands[ci]; try { v.load(); } catch(e){}
+    if (!_paused){ var p=v.play(); if (p && p.then) p.then(mostra).catch(function(){}); }
+  }
+  // Se il filmato in memoria non va si passa alla rete, poi all'altra cartella;
+  // finiti i tentativi resta il fermo immagine.
+  v.onerror=function(){
+    if (turno!==_turno || !v.getAttribute('src')) return;
+    if (++ci<cands.length) parti(); else { v.classList.add('failed'); precarica(slide); }
+  };
+  v.onloadeddata=v.oncanplay=mostra;
+  function scegli(){
+    if (turno!==_turno) return;
+    var b=blobDi(u); cands = b ? [b, u, altPath(u)] : [u, altPath(u)]; ci=0; parti();
+  }
+  if (!u) return;
+  setTimeout(function(){ if (turno===_turno && !fatto) precarica(slide); }, 5000);   // video fermo (risparmio energetico): i prossimi si preparano lo stesso
+  if (blobDi(u)) scegli();
+  else if (_giu && _giu.u===u){                                // sta già arrivando: aspetto quello, senza scaricarlo due volte
+    var via=false, vai=function(){ if (!via){ via=true; scegli(); } };
+    _giu.poi.push(vai); setTimeout(vai, 3500);
+  } else { fermaPrecarico(); scegli(); }
 }
 // ── Verifica all'avvio dei video del tastierino ────────────────────────
-// Una richiesta leggera per file: se esiste ricordo dove, se no lo salto.
-// Evita ai reel 5 e 6 di passare da due errori a ogni visita.
+// Una richiesta leggera per file: se esiste ricordo dove, se no provo l'altra cartella.
 var _kpUrl = [null, null];   // null = non ancora verificato, false = non esiste, stringa = percorso buono
 function probeKeypadVideos(){
   if (!CONFIG.keypad || typeof fetch !== 'function') return;
   CONFIG.keypad.forEach(function(k, i){
     if (!k.video) return;
-    var u = k.video, alt = (u.indexOf('video/')===0) ? u.replace('video/','') : ('video/'+u);
-    fetch(u, { method:'HEAD', cache:'no-store' }).then(function(r){
+    var u = k.video, alt = altPath(u);
+    fetch(u, { method:'HEAD' }).then(function(r){
       if (r.ok){ _kpUrl[i] = u; return; }
-      return fetch(alt, { method:'HEAD', cache:'no-store' }).then(function(r2){ _kpUrl[i] = r2.ok ? alt : false; });
+      return fetch(alt, { method:'HEAD' }).then(function(r2){ _kpUrl[i] = r2.ok ? alt : false; });
     }).catch(function(){ /* rete assente: lascio null, la catena normale se la cava */ });
   });
 }
 
-// ── Precaricamento dei reel successivi ────────────────────────────────
-// I file sono piccoli: scaricarli in cache prima che servano evita di vedere
-// lo sfondo vuoto al passaggio da un reel all'altro.
-var _prefetched = {};
-function prefetchVideo(slide){
-  if (!slide || !CONFIG.videosEnabled || typeof fetch !== 'function') return;
-  var u = slide.dataset.vidurl;
-  if (slide.dataset.kpurl && typeof _kpUrl[+slide.dataset.kp] === 'string') u = _kpUrl[+slide.dataset.kp];
-  if (!u || _prefetched[u]) return;
-  _prefetched[u] = 1;
-  try { fetch(u, { cache:'force-cache' }).catch(function(){}); } catch(e){}
+// ── Precarico dei prossimi reel ───────────────────────────────────────
+// Scarica i prossimi reel UNO alla volta e li tiene in memoria: quando ci arrivi
+// il video parte da lì, senza rete. (Prima passava dalla cache del browser, che
+// iPhone non usa per i video: ogni reel veniva scaricato due volte.)
+var _mem={}, _ordine=[], _giu=null, _coda=[], _foto={}, _tieni=null, NEXT=5, MAXMEM=16;
+function blobDi(u){ return (u && _mem[u]) || null; }
+function fermaPrecarico(){ _coda=[]; if (_giu && _giu.ctrl){ var g=_giu; _giu=null; try { g.ctrl.abort(); } catch(e){} } }
+function precarica(slide){
+  if (!CONFIG.videosEnabled || typeof fetch!=='function') return;
+  var lista=[], n=slide;
+  for (var i=0;i<NEXT && n;i++){ n=n.nextElementSibling; if (n){ lista.push(slideUrl(n)); fotoDi(n); } }
+  // il reel della coincidenza deve essere pronto prima di tutti gli altri lontani
+  if (_tieni && _tieni.parentNode){ lista.splice(2,0,slideUrl(_tieni)); fotoDi(_tieni); }
+  _coda = lista.filter(function(u,i){ return u && !_mem[u] && lista.indexOf(u)===i && !(_giu && _giu.u===u); });
+  scarica();
+}
+// Mentre il mago è alla schermata del codice i suoi primi reel si scaricano già.
+function precaricaInizio(){
+  if (!CONFIG.videosEnabled || typeof fetch!=='function') return;
+  var l=REEL_VERI.slice(0,10).map(function(r){ return r.video; });
+  (CONFIG.keypad||[]).forEach(function(k){ if (k.video) l.splice(k.reel-1, 0, k.video); });
+  _coda=l.filter(function(u){ return !_mem[u] && !(_giu && _giu.u===u); }); scarica();
+}
+function fotoDi(sl){ var f=sl.dataset.foto; if (f && !_foto[f]){ _foto[f]=new Image(); _foto[f].src=f; } }
+function scarica(){
+  if (_giu || !_coda.length) return;
+  var u=_coda.shift(), g=_giu={ u:u, poi:[], ctrl:(typeof AbortController==='function') ? new AbortController() : null };
+  function fine(){ if (_giu===g) _giu=null; g.poi.forEach(function(f){ f(); }); scarica(); }
+  fetch(u, g.ctrl ? { signal:g.ctrl.signal } : {}).then(function(r){ if (!r.ok) throw 0; return r.blob(); }).then(function(b){
+    if (!/^video/.test(b.type)) b=b.slice(0, b.size, 'video/mp4');
+    _mem[u]=URL.createObjectURL(b); _ordine.push(u);
+    // memoria limitata: via i più vecchi, mai quello in uso né quello della coincidenza
+    for (var i=0; _ordine.length>MAXMEM && i<_ordine.length; ){
+      var o=_ordine[i];
+      if (o===u || (_vid && _vid.src===_mem[o]) || o===slideUrl(_tieni)) { i++; continue; }
+      URL.revokeObjectURL(_mem[o]); delete _mem[o]; _ordine.splice(i,1);
+    }
+    fine();
+  }).catch(fine);
 }
 
 // ── Sblocco del video al primo tocco ──────────────────────────────────
@@ -1269,29 +1310,13 @@ function prefetchVideo(slide){
 // corrente è fermo e NON è stato messo in pausa di proposito, lo faccio partire.
 var _kickedAt = 0;   // quando un tocco è servito a sbloccare il video, non conta come pausa
 function kickVideo(){
-  if (typeof _paused !== 'undefined' && _paused) return;
-  var s = (typeof _activeSlide !== 'undefined') ? _activeSlide : null;
-  if (!s) return;
-  var v = s.querySelector('.slide-vid');
-  if (!v){ activateVideo(s); _kickedAt = Date.now(); return; }
-  if (v.paused){
-    _kickedAt = Date.now();
-    var p = v.play();
-    if (p && p.then) p.then(function(){ v.classList.add('ready'); }).catch(function(){});
-  }
-}
-
-function deactivateVideo(slide, unload){
-  var vid = slide.querySelector('.slide-vid');
-  if (!vid) return;
-  try { vid.pause(); } catch(e){}
-  if (unload){
-    // rimuove DAVVERO l'elemento dal DOM: libera memoria E rispetta il limite
-    // di elementi video di iPhone (la causa dei refresh strani)
-    vid.removeAttribute('src');
-    try { vid.load(); } catch(e){}
-    vid.remove();
-    slide.classList.remove('vid-on');
+  if (_paused) return;
+  var s=_activeSlide; if (!s) return;
+  if (!_vid || _vid.parentNode!==s){ activateVideo(s); _kickedAt=Date.now(); return; }
+  if (_vid.paused){
+    _kickedAt=Date.now();
+    var p=_vid.play();
+    if (p && p.then) p.then(function(){ _vid.classList.add('ready'); }).catch(function(){});
   }
 }
 
@@ -1325,11 +1350,7 @@ function mountFeed(videos, onArrive){
     // carica/scarica di continuo (era una causa di crash su iOS)
     clearTimeout(vidTimer);
     vidTimer = setTimeout(function(){
-      var ch = slidesEl.children;
-      for (var i=0;i<ch.length;i++){
-        if (i === idx) activateVideo(ch[i]);  // SOLO il reel attivo ha il video
-        else deactivateVideo(ch[i], true);    // tutti gli altri: video rimosso
-      }
+      activateVideo(slidesEl.children[idx]);  // il video unico si sposta sul reel attivo
     }, 130);
   }
 
@@ -1396,6 +1417,8 @@ function mountFeed(videos, onArrive){
         slidesEl.appendChild(s);
         io.observe(s);
       }
+      _tieni = slidesEl.children[coincAbs] || null;       // il reel della coincidenza si scarica subito
+      if (_activeSlide && _activeSlide.parentNode) precarica(_activeSlide);
       // Le NUOVE slide devono avere l'altezza giusta subito, altrimenti su iOS
       // l'IntersectionObserver non scatta e i video non partono (resta il solo
       // gradiente). Ripeto fitSlides come all'avvio del feed e forzo la
@@ -1645,7 +1668,7 @@ function initMagoHome(){
 
 function goHome(){ memClear('codice'); location.href = location.pathname; }
 function showCodeScreen(code){
-  showView('view-code');
+  showView('view-code'); precaricaInizio();
   var topic = codeToTopic(code);
   _spettJoined = false;
   $('code-dot').classList.remove('live');
