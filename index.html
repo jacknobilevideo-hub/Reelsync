@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="it">
+<html lang="it" translate="no">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, minimum-scale=1.0, user-scalable=no, viewport-fit=cover">
@@ -8,9 +8,10 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Video">
 <title>Video</title>
+<meta name="google" content="notranslate">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
   #feed-container { touch-action:pan-y; }   /* solo scroll verticale, niente zoom */
@@ -320,7 +321,7 @@
   .prof-follow { padding:11px 50px; border-radius:9px; border:none; font-size:14px; font-weight:700; cursor:pointer; background:var(--like); color:#fff; }
   .prof-follow.following { background:rgba(255,255,255,.12); }
   .prof-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; padding:2px; }
-  .prof-cell { aspect-ratio:9/16; border-radius:3px; } 50%{height:100%} }
+  .prof-cell { aspect-ratio:9/16; border-radius:3px; }
   .fk-share-sheet { padding:20px 18px 30px; }
   .share-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
   .share-it { display:flex; flex-direction:column; align-items:center; gap:7px; font-size:11px; color:var(--muted); }
@@ -342,27 +343,32 @@
       <div class="home-logo">Un<span class="r">Reel</span></div>
       <div class="home-sub">studio di mentalismo digitale</div>
       <button id="btn-performance">NUOVA PERFORMANCE</button>
-      <div class="home-hint">Avvia una performance per generare il codice<br>da consegnare allo spettatore.</div>
+      <div class="home-hint">Il tuo codice è sempre lo stesso:<br>l'indirizzo per lo spettatore non cambia più.</div>
     </div>
   </div>
 
   <!-- ===== CODE SCREEN (mago) ===== -->
   <div id="view-code" class="view">
     <div class="code-inner">
-      <div class="code-label">Codice performance</div>
+      <div class="code-label">Il tuo codice</div>
       <div class="code-big" id="code-display"></div>
       <div class="code-card">
-        <div class="code-card-label">Link per lo spettatore</div>
+        <div class="code-card-label">Da scrivere sul telefono dello spettatore</div>
         <div class="code-url" id="code-url-text"></div>
       </div>
       <button class="code-btn primary" id="copy-url-btn">Copia link spettatore</button>
       <button class="code-btn ghost" id="enter-feed-btn">Entra nel feed →</button>
-      <button id="new-perf-btn">Nuovo codice</button>
+      <button id="new-perf-btn">Cambia codice</button>
+      <div id="code-edit">
+        <input id="code-input" maxlength="10" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="da 3 a 10 lettere o numeri">
+        <button class="code-btn primary" id="code-save">Salva</button>
+        <div id="code-err"></div>
+      </div>
       <div class="code-status-row">
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · VELOCE17</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · CODICE18</div>
     </div>
   </div>
 
@@ -518,6 +524,14 @@
   /* Icone e testi NON intercettano il dito: così lo scorrimento parte anche da
      lì. I tocchi su di essi li riconosce handleTap() dalla posizione. */
   #info, #sidebar, #top-bar, #top-icons { pointer-events:none; }
+  .code-big { flex-wrap:wrap; justify-content:center; }
+  #code-edit { display:none; width:100%; max-width:320px; margin-top:6px; }
+  #code-edit.open { display:block; }
+  #code-input { width:100%; padding:13px 14px; border-radius:12px; border:1px solid rgba(255,255,255,.25); background:rgba(255,255,255,.08);
+    color:#fff; font:inherit; font-size:18px; letter-spacing:3px; text-align:center; text-transform:uppercase; outline:none; margin-bottom:10px;
+    -webkit-user-select:text; user-select:text; }
+  #code-input::placeholder { letter-spacing:0; font-size:13px; text-transform:none; color:rgba(255,255,255,.4); }
+  #code-err { min-height:18px; margin-top:6px; color:#ff8fa3; font-size:12.5px; text-align:center; }
   #new-perf-btn { display:block; margin:14px auto 0; background:none; border:0; color:rgba(255,255,255,.55); font:inherit; font-size:13px; padding:8px 14px; text-decoration:underline; }
   .yt-sub.on { opacity:.7; }
 
@@ -530,7 +544,7 @@
   .video-slide::after { content:''; position:absolute; left:0; right:0; top:0; height:96px; z-index:1; pointer-events:none;
     background:linear-gradient(to bottom, rgba(0,0,0,.5), rgba(0,0,0,0)); }
   #mago-dot.spy-blink { animation:spyblink .8s ease-in-out infinite; }
-  #mago-dot.spy-ready .centro { fill:#ff0033; r:3px; }
+  #mago-dot.spy-ready .centro { fill:#ff0033; stroke:#ff0033; stroke-width:2px; }
   @keyframes spyblink { 0%,100%{opacity:1} 50%{opacity:0} }
 
   /* Barra di avanzamento rossa in fondo al video, come su Shorts */
@@ -721,7 +735,7 @@ const MAGO_POOL = [
   {c1:'#590D22',c2:'#C9184A',user:'bistecca_perfetta',desc:'La bistecca fiorentina che nessuno vi insegna 🥩🔥',tags:'#bistecca #fiorentina #griglia #carne',sound:'Satisfaction - Rolling Stones',likes:'345.6K',comments:'12.3K',shares:'67.8K',initials:'BP'},
   {c1:'#CA6702',c2:'#EE9B00',user:'pasticceria_milo',desc:'Tiramisù della nonna in 15 minuti ☕😍 la ricetta vera',tags:'#tiramisu #dolce #dessert #ricetta',sound:'Tu Vuo Fa L\'Americano',likes:'567.8K',comments:'23.4K',shares:'89.1K',initials:'PM'},
   {c1:'#F4845F',c2:'#F25C54',user:'sushi_milan',desc:'Ho aperto il sushi bar a Milano 🍣 a 22 anni',tags:'#sushi #milan #ristorante #giovani',sound:'Sadness and Sorrow - Naruto',likes:'1.4M',comments:'67.8K',shares:'345K',initials:'SM'},
-  {c1:'#E9D8A6',c2:'#CA6702',user:'gelateria_sicilia',desc:'Gelato pistacchio di Bronte 🍦🟩 il migliore del mondo',tags:'#ggelato #pistacchio #sicilia #bronte',sound:'O Sole Mio - Classic',likes:'789.1K',comments:'28.9K',shares:'156K',initials:'GS'},
+  {c1:'#E9D8A6',c2:'#CA6702',user:'gelateria_sicilia',desc:'Gelato pistacchio di Bronte 🍦🟩 il migliore del mondo',tags:'#gelato #pistacchio #sicilia #bronte',sound:'O Sole Mio - Classic',likes:'789.1K',comments:'28.9K',shares:'156K',initials:'GS'},
   {c1:'#FF006E',c2:'#FFBE0B',user:'risotto_chef',desc:'Risotto allo zafferano come al ristorante ⭐ il trucco segreto',tags:'#risotto #zafferano #chef #cucina',sound:'Nessun Dorma - Pavarotti',likes:'456.7K',comments:'18.9K',shares:'89.1K',initials:'RC'},
   {c1:'#E63946',c2:'#F4A261',user:'trattoria_storica',desc:'La trattoria del 1887 a Bologna ancora aperta 🍝',tags:'#trattoria #bologna #storia #cibo',sound:'Romagna Mia - Folk',likes:'234.5K',comments:'9.8K',shares:'45.6K',initials:'TS'},
   {c1:'#FF4800',c2:'#E71D36',user:'colazione_ita',desc:'La colazione italiana vs americana 🥐 nessun paragone',tags:'#colazione #cornetto #caffè #italy',sound:'Espresso - Sabrina Carpenter',likes:'2.3M',comments:'89.1K',shares:'567K',initials:'CI'},
@@ -737,7 +751,7 @@ const MAGO_POOL = [
   {c1:'#FF4800',c2:'#CF5C36',user:'grotte_puglia_exp',desc:'Grotte di Castellana mai viste così 🕳️ profondo 70 metri',tags:'#grotte #puglia #castellana #natura',sound:'Mysterious Underground - Ambient',likes:'456.7K',comments:'18.9K',shares:'89.1K',initials:'GP'},
   {c1:'#9E0059',c2:'#FF006E',user:'fashion_milan_fw',desc:'Milano Fashion Week 2024 🎀 i 5 look che hanno fatto storia',tags:'#mfw #milan #fashion #moda',sound:'Runway - Fashion Beat',likes:'1.2M',comments:'45.6K',shares:'234K',initials:'MF'},
   {c1:'#7B2D8B',c2:'#C9184A',user:'sartoria_napoli',desc:'La sartoria napoletana 100 anni di storia 🧵',tags:'#sartoria #napoli #lusso #artigianato',sound:'O Sole Mio - Orchestral',likes:'456.7K',comments:'18.9K',shares:'89.1K',initials:'SN'},
-  {c1:'#FFF006E',c2:'#E63946',user:'sneaker_drop',desc:'Apertura Nike SNKRS alle 3 di notte 👟 vale la pena?',tags:'#sneaker #nike #drop #sneakerhead',sound:'Jumpman - Drake',likes:'2.3M',comments:'89.1K',shares:'456K',initials:'SD'},
+  {c1:'#FF006E',c2:'#E63946',user:'sneaker_drop',desc:'Apertura Nike SNKRS alle 3 di notte 👟 vale la pena?',tags:'#sneaker #nike #drop #sneakerhead',sound:'Jumpman - Drake',likes:'2.3M',comments:'89.1K',shares:'456K',initials:'SD'},
   {c1:'#C9184A',c2:'#FF6B6B',user:'bellezza_ita',desc:'Il trucco naturale italiano che non esiste all\'estero ✨',tags:'#bellezza #makeup #naturale #italia',sound:'Bella - Malika Ayane',likes:'567.8K',comments:'23.4K',shares:'89.1K',initials:'BI'},
   {c1:'#480CA8',c2:'#FF006E',user:'capsule_wardrobe',desc:'10 capi per 30 outfit diversi 👗 la capsula perfetta',tags:'#capsule #wardrobe #stile #moda',sound:'Feeling Good - Nina Simone',likes:'1.1M',comments:'45.6K',shares:'234K',initials:'CW'},
   {c1:'#9D0208',c2:'#F48C06',user:'musica_und_feat',desc:'Questo artista uscirà tra 6 mesi ed esploderà 💥',tags:'#musica #indie #emergente #fyp',sound:'New Track Preview - Unreleased',likes:'123.4K',comments:'34.5K',shares:'45.6K',initials:'MU'},
@@ -768,7 +782,7 @@ const MAGO_POOL = [
   {c1:'#D62828',c2:'#B5179E',user:'graffiti_writer',desc:'Murales 30 metri in 8 ore 🎨 la crew che lo ha realizzato',tags:'#graffiti #murales #streetart #crew',sound:'POWER - Kanye West',likes:'890.1K',comments:'34.5K',shares:'123.4K',initials:'GW'},
   {c1:'#F4A261',c2:'#E9C46A',user:'ceramica_faenza',desc:'La ceramica di Faenza copiata dal mondo da 500 anni 🏺',tags:'#ceramica #faenza #artigianato #storia',sound:'La Vita è Bella - Piano',likes:'345.6K',comments:'12.3K',shares:'67.8K',initials:'CF'},
   {c1:'#FF9F1C',c2:'#AE2012',user:'liutaio_cremona',desc:'Costruire un violino a Cremona 🎻 6 mesi di lavoro',tags:'#liuteria #cremona #violino #artigianato',sound:'Bach Partita - Violin',likes:'890.1K',comments:'34.5K',shares:'123.4K',initials:'LC'},
-  {c1:'#590D22',c2:'#E9C466A',user:'vetro_murano',desc:'Il maestro del vetro di Murano 🫧 60 anni di mestiere',tags:'#vetro #murano #venezia #artigianato',sound:'Barcarole - Offenbach',likes:'1.8M',comments:'67.8K',shares:'345K',initials:'VM'},
+  {c1:'#590D22',c2:'#E9C46A',user:'vetro_murano',desc:'Il maestro del vetro di Murano 🫧 60 anni di mestiere',tags:'#vetro #murano #venezia #artigianato',sound:'Barcarole - Offenbach',likes:'1.8M',comments:'67.8K',shares:'345K',initials:'VM'},
   {c1:'#D62828',c2:'#9E0059',user:'fotografia_ita',desc:'La foto che mi ha cambiato la vita 📸 l\'ho scattata per caso',tags:'#fotografia #scatto #arte #storia',sound:'Clair de Lune - Debussy',likes:'1.4M',comments:'56.7K',shares:'345K',initials:'FI'},
   {c1:'#CA6702',c2:'#E63946',user:'mosaico_rav',desc:'Il mosaico di Ravenna spiegato dal maestro 🟡🔵 1500 anni',tags:'#mosaico #ravenna #storia #arte',sound:'Byzantine - Chant',likes:'456.7K',comments:'18.9K',shares:'89.1K',initials:'MR'},
 ];
@@ -816,7 +830,7 @@ const SPETT_POOL = [
   {c1:'#073B4C',c2:'#1E6091',user:'3dprint_artig',desc:'Stampa 3D per restaurare oggetti antichi 🏺 futuro e passato',tags:'#3dprint #restauro #tech #artigianato',sound:'Technologic - Daft Punk',likes:'890.1K',comments:'34.5K',shares:'123.4K',initials:'PA'},
   {c1:'#023E8A',c2:'#0096C7',user:'drone_racing_it',desc:'FPV drone racing ad 180km/h 🚁 dal mio punto di vista',tags:'#drone #fpv #racing #adrenalina',sound:'Speed Racer - Theme',likes:'2.3M',comments:'89.1K',shares:'456K',initials:'DR'},
   {c1:'#006400',c2:'#2D6A4F',user:'nonna_tiktok',desc:'Mia nonna di 83 anni che usa TikTok 👵📱 sono morto',tags:'#nonna #tiktok #anziani #funny',sound:'In the Mood - Glenn Miller',likes:'8.9M',comments:'456.7K',shares:'2.3M',initials:'NT'},
-  {c1:'#1D3557',c2:'#457B9D',user:'zia_americana',desc:'Mia zia americana in Italia per la prima volta 🇺🇸🇮🇹',tags:'#zia #americana ##italia #culture_shock',sound:'That\'s Amore - Dean Martin',likes:'4.5M',comments:'178.9K',shares:'890K',initials:'ZA'},
+  {c1:'#1D3557',c2:'#457B9D',user:'zia_americana',desc:'Mia zia americana in Italia per la prima volta 🇺🇸🇮🇹',tags:'#zia #americana #italia #culture_shock',sound:'That\'s Amore - Dean Martin',likes:'4.5M',comments:'178.9K',shares:'890K',initials:'ZA'},
   {c1:'#184E77',c2:'#1565C0',user:'metro_milan_fail',desc:'Metro di Milano alle 8 di mattina 🚇😤 chi sopravvive vince',tags:'#metro #milan #mattina #pendolare',sound:'Eye of the Tiger - Survivor',likes:'6.7M',comments:'345.6K',shares:'1.8M',initials:'MM'},
   {c1:'#0B3D91',c2:'#1A659E',user:'mensa_univ',desc:'La mensa universitaria spiegata ai non italiani 🍽️😂',tags:'#mensa #università #cibo #funny',sound:'Under Pressure - Queen',likes:'3.4M',comments:'134.5K',shares:'678K',initials:'MU'},
   {c1:'#006466',c2:'#4ECDC4',user:'traffico_napoli',desc:'Il traffico di Napoli spiegato a uno straniero 🚗📣 aiuto',tags:'#traffico #napoli #caotico #funny',sound:'Funiculì Funiculà - Remix',likes:'7.8M',comments:'456.7K',shares:'2.1M',initials:'TN'},
@@ -905,6 +919,36 @@ function genCode(){
   var chars='ABCDEFGHJKLMNPQRSTUVWXYZ', code='';
   for (var i=0;i<4;i++) code += chars[Math.floor(Math.random()*chars.length)];
   return code;
+}
+// Un codice è fatto di 3-10 lettere o numeri; maiuscole e minuscole sono uguali.
+function pulisci(c){ return String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,''); }
+function codiceOk(c){ return /^[A-Z0-9]{3,10}$/.test(c||''); }
+// Il codice del mago è PERSONALE e resta lo stesso finché non lo cambia lui:
+// così l'indirizzo da scrivere sul telefono dello spettatore è sempre quello.
+function mioCodice(){
+  var c=null; try { c=pulisci(localStorage.getItem('ur_mio')); } catch(e){}
+  if (!codiceOk(c)){ c=genCode(); salvaCodice(c); }
+  return c;
+}
+function salvaCodice(c){ try { localStorage.setItem('ur_mio', c); } catch(e){} }
+// Cartella in cui vive l'app: su GitHub è /NomeProgetto/, su un dominio proprio è /.
+function radice(){ return /\.github\.io$/.test(location.hostname) ? '/'+(location.pathname.split('/')[1]||'')+'/' : '/'; }
+// true quando questa pagina è la copia servita per gli indirizzi corti (indirizzo/codice).
+var DA_PERCORSO = false;
+// Reel della coincidenza: stessi sui due telefoni, ma diversi a ogni performance
+// anche se il codice è sempre lo stesso (dipendono anche dal numero di serie della performance).
+function condivisiDi(code, run){
+  var seme = condivisiSeed(code+'|'+(run||'')), base = seededShuffle(CONDIVISI_POOL, seme), off = seme % 97;
+  return base.concat(base).slice(0, CONFIG.feedShared).map(function(v, i){
+    return Object.assign({}, v, { _vp:'C', _ci:(i % base.length)+off });
+  });
+}
+// true se la pagina è stata RICARICATA (dall'utente o dal telefono, che lo fa da solo
+// quando libera memoria); false se l'indirizzo è stato aperto di nuovo.
+function tornata(){
+  try { var n=performance.getEntriesByType('navigation')[0]; if (n && n.type) return n.type!=='navigate'; } catch(e){}
+  try { return performance.navigation.type!==0; } catch(e){}
+  return true;
 }
 function codeToTopic(c){ return CONFIG.prefisso + (c||'').toLowerCase(); }
 
@@ -1059,7 +1103,7 @@ function createSlide(v, pos){
   var vidUrl = v.video ? v.video : (v._vp==='C' && v._ci!==undefined) ? pool[v._ci % pool.length] : pool[((pos||0)+_clipOff) % pool.length];
   // dati per overlay
   s.dataset.user=v.user; s.dataset.desc=v.desc; s.dataset.tags=v.tags;
-  s.dataset.sound=v.sound; s.dataset.likes=v.likes; s.dataset.comments=v.comments;
+  s.dataset.sound=v.sound||v.user; s.dataset.likes=v.likes; s.dataset.comments=v.comments;
   s.dataset.shares=v.shares; s.dataset.saves=savesFor(h); s.dataset.initials=v.initials;
   s.dataset.c1=v.c1; s.dataset.c2=v.c2; s.dataset.hash=h;
   // Solo gradiente animato + vignetta. Il <video> NON è qui: viene creato
@@ -1193,7 +1237,7 @@ function updateOverlay(idx){
    L'elemento <video> è SEMPRE lo stesso e si sposta sul reel attivo: iPhone non
    deve crearne altri e, una volta sbloccato da un tocco (risparmio energetico),
    resta sbloccato per tutti i reel che seguono. */
-var _vid=null, _turno=0;
+var _vid=null, _turno=0, _sbloccato=false, _memKo=0;   // _memKo: quante volte un filmato in memoria non è partito
 function altPath(u){ return (u.indexOf('video/')===0) ? u.replace('video/','') : ('video/'+u); }
 function slideUrl(sl){
   if (!sl) return null;
@@ -1228,15 +1272,22 @@ function activateVideo(slide){
     v.classList.add('ready'); slide.classList.add('vid-on');  // il video copre lo sfondo: sfondo fermo
     precarica(slide);                                         // solo ora: la banda serviva a questo reel
   }
+  var cane=null;
   function parti(){
     if (turno!==_turno) return;
     v.src=cands[ci]; try { v.load(); } catch(e){}
-    if (!_paused){ var p=v.play(); if (p && p.then) p.then(mostra).catch(function(){}); }
+    if (!_paused){ var p=v.play(); if (p && p.then) p.then(function(){ _sbloccato=true; mostra(); }).catch(function(){}); }
+    // Il filmato tenuto in memoria non dà segni di vita: non aspetto, lo prendo dalla rete.
+    clearTimeout(cane);
+    if (/^blob:/.test(cands[ci])) cane=setTimeout(function(){
+      if (turno===_turno && !fatto && _sbloccato && !_paused && ci+1<cands.length){ _memKo++; ci++; parti(); }
+    }, 2500);
   }
   // Se il filmato in memoria non va si passa alla rete, poi all'altra cartella;
   // finiti i tentativi resta il fermo immagine.
   v.onerror=function(){
     if (turno!==_turno || !v.getAttribute('src')) return;
+    if (/^blob:/.test(cands[ci])) _memKo++;
     if (++ci<cands.length) parti(); else { v.classList.add('failed'); precarica(slide); }
   };
   v.onloadeddata=v.oncanplay=mostra;
@@ -1247,7 +1298,7 @@ function activateVideo(slide){
   if (!u) return;
   setTimeout(function(){ if (turno===_turno && !fatto) precarica(slide); }, 5000);   // video fermo (risparmio energetico): i prossimi si preparano lo stesso
   if (blobDi(u)) scegli();
-  else if (_giu && _giu.u===u){                                // sta già arrivando: aspetto quello, senza scaricarlo due volte
+  else if (_memKo<2 && _giu && _giu.u===u){                                // sta già arrivando: aspetto quello, senza scaricarlo due volte
     var via=false, vai=function(){ if (!via){ via=true; scegli(); } };
     _giu.poi.push(vai); setTimeout(vai, 3500);
   } else { fermaPrecarico(); scegli(); }
@@ -1272,7 +1323,7 @@ function probeKeypadVideos(){
 // il video parte da lì, senza rete. (Prima passava dalla cache del browser, che
 // iPhone non usa per i video: ogni reel veniva scaricato due volte.)
 var _mem={}, _ordine=[], _giu=null, _coda=[], _foto={}, _tieni=null, NEXT=5, MAXMEM=16;
-function blobDi(u){ return (u && _mem[u]) || null; }
+function blobDi(u){ return (_memKo<2 && u && _mem[u]) || null; }
 function fermaPrecarico(){ _coda=[]; if (_giu && _giu.ctrl){ var g=_giu; _giu=null; try { g.ctrl.abort(); } catch(e){} } }
 function precarica(slide){
   if (!CONFIG.videosEnabled || typeof fetch!=='function') return;
@@ -1292,6 +1343,7 @@ function precaricaInizio(){
 }
 function fotoDi(sl){ var f=sl.dataset.foto; if (f && !_foto[f]){ _foto[f]=new Image(); _foto[f].src=f; } }
 function scarica(){
+  if (_memKo>=2){ _coda=[]; return; }                      // su questo telefono non serve: non spreco traffico
   if (_giu || !_coda.length) return;
   var u=_coda.shift(), g=_giu={ u:u, poi:[], ctrl:(typeof AbortController==='function') ? new AbortController() : null };
   function fine(){ if (_giu===g) _giu=null; g.poi.forEach(function(f){ f(); }); scarica(); }
@@ -1665,9 +1717,20 @@ function markJoined(){
 // Conferma allo spettatore: gli rimando la sua ora insieme alla mia, così il suo
 // telefono sa di quanto differiscono i due orologi.
 function rispondi(sub, msg){ sub.send({ type:'ack', id:msg.id, re:msg.ts, ts:Date.now() }); }
+// Con un codice che non cambia, il telefono di una performance PASSATA potrebbe avere
+// la pagina ancora aperta. Conta solo una pagina aperta da poco (lo dice lei stessa,
+// col suo orologio) o già riconosciuta in questa sessione.
+var ETA_MAX = 15*60000, _noti = {};
+(function(){ var m=memLoad('noti', 120); if (m && m.ids) m.ids.forEach(function(i){ _noti[i]=1; }); })();
+function accetta(msg){
+  if (!msg.id || _noti[msg.id]) return !!msg.id;
+  if (msg.eta!==undefined && !(msg.eta < ETA_MAX)) return false;
+  _noti[msg.id]=1; memSave('noti', { ids:Object.keys(_noti).slice(-30) });
+  return true;
+}
 function initMagoHome(){
   showView('view-home');
-  $('btn-performance').onclick = function(){ showCodeScreen(genCode()); };
+  $('btn-performance').onclick = function(){ showCodeScreen(mioCodice()); };
 }
 
 function goHome(){ memClear('codice'); location.href = location.pathname; }
@@ -1681,9 +1744,10 @@ function showCodeScreen(code){
   var cd = $('code-display'); cd.innerHTML='';
   code.split('').forEach(function(ch){ var d=document.createElement('div'); d.className='code-letter'; d.textContent=ch; cd.appendChild(d); });
 
-  var base = (location.origin && location.origin.indexOf('http')===0) ? (location.origin+location.pathname) : GITHUB_URL;
-  var url = base + '?s=' + code;
-  $('code-url-text').textContent = url;
+  var web = location.origin && location.origin.indexOf('http')===0;
+  var url = (web ? location.origin+radice() : GITHUB_URL) + '?s=' + code;                // link completo, da mandare
+  var corto = (web ? location.host+radice() : GITHUB_URL.replace(/^https?:\/\//,'')) + code.toLowerCase();   // da scrivere a mano
+  $('code-url-text').textContent = corto;
   $('copy-url-btn').textContent = 'Copia link spettatore';
   $('copy-url-btn').onclick = function(){
     var ok  = function(){ $('copy-url-btn').textContent='Link copiato ✓'; };
@@ -1698,9 +1762,17 @@ function showCodeScreen(code){
     else old();
   };
   memSave('codice', { code:code });                      // se il telefono ricarica, ritrovo questo codice
-  $('new-perf-btn').onclick = function(){ chiudi(); showCodeScreen(genCode()); };
+  // Cambia codice: lo sceglie il mago (una parola corta che ricorda), vuoto = uno a caso.
+  var ed=$('code-edit'), inp=$('code-input'); ed.classList.remove('open'); $('code-err').textContent='';
+  $('new-perf-btn').onclick = function(){ ed.classList.toggle('open'); inp.value=code; if (ed.classList.contains('open')) try { inp.focus(); inp.select(); } catch(e){} };
+  $('code-save').onclick = function(){
+    var c = pulisci(inp.value); if (!c) c = genCode();
+    if (!codiceOk(c)){ $('code-err').textContent='Da 3 a 10 lettere o numeri, senza spazi.'; return; }
+    salvaCodice(c); try { inp.blur(); } catch(e){}
+    chiudi(); showCodeScreen(c);
+  };
   var sub = createChannel(topic), t0=Date.now();
-  sub.start(function(msg){ if (msg.type==='join'){ markJoined(); rispondi(sub, msg); } },
+  sub.start(function(msg){ if (msg.type==='join'){ rispondi(sub, msg); if (accetta(msg)) markJoined(); } },
             function(){ sub.send({ type:'chi' }); });    // «chi c'è?»: lo spettatore già dentro risponde subito
   // Se la rete del mago blocca il collegamento, lo dice qui, prima dello spettacolo.
   var statoIv = setInterval(function(){
@@ -1720,12 +1792,7 @@ function initMagoFeed(code){
   var mVids = mAll.slice(0, CONFIG.feedMagoUnique);
   // riserva per i numeri grandi: prima i reel non ancora usati, poi da capo
   var mFill = mAll.slice(CONFIG.feedMagoUnique).concat(mAll.slice(0, CONFIG.feedMagoUnique));
-  var cBase = seededShuffle(CONDIVISI_POOL, condivisiSeed(code));
-  var cOff = Math.abs(condivisiSeed(code)) % 97;          // scostamento legato al codice (uguale sui due telefoni)
-  cBase.forEach(function(v,i){ v._ci=i+cOff; });
-  var cVids = cBase.concat(cBase).slice(0, CONFIG.feedShared);
   mAll.forEach(function(v){ v._vp='M'; });    // reel del mago → sfondi caldi
-  cVids.forEach(function(v){ v._vp='C'; });   // reel condivisi → sfondi coincidenza
   var videos = mVids.concat(mFill.slice(0, CONFIG.feedTail));
 
   // I due reel del tastierino (solo nel feed del mago): decine e unità
@@ -1784,7 +1851,7 @@ function initMagoFeed(code){
     var fromIdx = feed.getIdx();
     coincIdx = fromIdx + selectedNum - 1;
     // reel "diverso" del mago: sfondo caldo, numero 1-20 (≠ da quello dello spettatore)
-    feed.patch(fromIdx, selectedNum, cVids, mVids[mVids.length-1], mFill);
+    feed.patch(fromIdx, selectedNum, condivisiDi(code, run), mVids[mVids.length-1], mFill);
     actT0 = Date.now(); actN = selectedNum; sendActivate();
   }
   // L'attivazione viene ripetuta finché il telefono dello spettatore non risponde
@@ -1904,10 +1971,10 @@ function initMagoFeed(code){
   var sub = createChannel(topic);
   sub.start(function(msg){
     if (msg.type==='join'){
-      markJoined(); rispondi(sub, msg);
-      if (actT0 && !confirmed) sendActivate();           // era rimasto indietro: glielo rimando subito
+      rispondi(sub, msg);
+      if (accetta(msg)){ markJoined(); if (actT0 && !confirmed) sendActivate(); }   // era rimasto indietro: glielo rimando subito
     }
-    if (msg.type==='armed' && msg.run===run && !confirmed){
+    if (msg.type==='armed' && msg.run===run && !confirmed && accetta(msg)){
       confirmed=true; clearTimeout(actT);
       if (!flashed) spy('ready');
     }
@@ -1922,28 +1989,28 @@ function initMagoFeed(code){
 /* ═════════ SPETTATORE ═════════ */
 function initSpettFeed(code){
   showView('view-feed'); _inShow=true; keepAwake();
-  _clipOff = spettSeed(code) % 20;
   var topic = codeToTopic(code);
-  var sAll  = seededShuffle(SPETT_POOL, spettSeed(code));
+  // Pagina ricaricata (anche dal telefono, da solo): riparto dal punto in cui era.
+  // Indirizzo aperto di nuovo: pagina nuova, come se fosse un altro telefono.
+  var old = memLoad('spett', 10); if (old && (old.code!==code || !tornata())) old=null;
+  var myId   = old ? old.id : newId();
+  var nato   = (old && old.nato) || Date.now();          // quando questa pagina è stata aperta
+  var act    = old ? old.act : null;                     // {from, n, run} quando la coincidenza è attiva
+  var vecchi = {};                                       // performance già superate su questa pagina
+  // I reel PROPRI cambiano a ogni apertura (dipendono dalla pagina, non dal codice):
+  // la stessa persona non rivede la stessa sequenza la volta dopo.
+  var seme = spettSeed(myId);
+  _clipOff = seme % 20;
+  var sAll  = seededShuffle(SPETT_POOL, seme);
   var sVids = sAll.slice(0, CONFIG.feedSpettUnique);
   var sFill = sAll.slice(CONFIG.feedSpettUnique).concat(sAll.slice(0, CONFIG.feedSpettUnique));
-  var cBase = seededShuffle(CONDIVISI_POOL, condivisiSeed(code));
-  var cOff = Math.abs(condivisiSeed(code)) % 97;          // scostamento legato al codice (uguale sui due telefoni)
-  cBase.forEach(function(v,i){ v._ci=i+cOff; });
-  var cVids = cBase.concat(cBase).slice(0, CONFIG.feedShared);
   sAll.forEach(function(v){ v._vp='S'; });   // reel spettatore → sfondi freddi
-  cVids.forEach(function(v){ v._vp='C'; });   // reel condivisi → sfondi coincidenza
   var videos = sVids.concat(sFill.slice(0, CONFIG.feedTail));
-
-  // Se la pagina è stata ricaricata, riparto dal punto in cui era.
-  var old = memLoad('spett', 10); if (old && old.code!==code) old=null;
-  var myId   = old ? old.id : newId();
-  var act    = old ? old.act : null;                     // {from, n, run} quando la coincidenza è attiva
   var hist   = [];                                       // su che reel ero, e da quando
   var ready  = !old;
-  function save(){ if (ready) memSave('spett', { code:code, id:myId, act:act, idx:feed.getIdx() }); }
+  function save(){ if (ready) memSave('spett', { code:code, id:myId, nato:nato, act:act, idx:feed.getIdx() }); }
   var feed = mountFeed(videos, function(i){ if (!ready) return; hist.push({ t:Date.now(), i:i }); save(); });
-  function apply(){ feed.patch(act.from, act.n, cVids, sVids[sVids.length-1], sFill); }   // reel "diverso": sfondo freddo, 21-40
+  function apply(){ feed.patch(act.from, act.n, condivisiDi(code, act.run), sVids[sVids.length-1], sFill); }   // reel "diverso": sfondo freddo, 21-40
   if (old){
     if (act) apply();
     var back = function(){ feed.goTo(old.idx); };
@@ -1959,7 +2026,7 @@ function initSpettFeed(code){
   // scarto = quanto l'orologio del mago è avanti rispetto al mio (misurato sulla
   // risposta più veloce): serve a capire se un messaggio mi arriva in ritardo.
   var connected=false, scarto=null, giro=1e9;
-  function join(){ sub.send({ type:'join', id:myId, ts:Date.now() }); }
+  function join(){ sub.send({ type:'join', id:myId, ts:Date.now(), eta:Date.now()-nato }); }
   // Continua a presentarsi finché il mago non risponde, in qualunque ordine si apra.
   var joinIv = setInterval(function(){ if (connected) clearInterval(joinIv); else join(); }, 4000);
 
@@ -1972,7 +2039,9 @@ function initSpettFeed(code){
       if (g>=0 && g<giro){ giro=g; scarto=msg.ts-msg.re-g/2; }
     }
     if (msg.type==='activate'){
-      if (act){ if (act.run===msg.run) confirm(); return; }
+      if (act && act.run===msg.run){ confirm(); return; }
+      if (vecchi[msg.run]) return;                       // messaggio in ritardo di una performance già superata
+      if (act) vecchi[act.run]=1;                        // nuova performance sullo stesso telefono: si riparte da qui
       var lag = scarto===null ? 0 : Date.now()-(msg.ts-scarto); if (lag<2500) lag=0;
       var cur  = feed.getIdx(), from = idxAt(Date.now() - (msg.late||0) - lag);
       if (msg.n>1 && from+msg.n-1 <= cur) from = cur;    // troppo tardi per quel punto: conto da qui
@@ -1980,7 +2049,7 @@ function initSpettFeed(code){
       apply(); save(); confirm();
     }
   }, join);
-  function confirm(){ sub.send({ type:'armed', id:myId, run:act.run }); }
+  function confirm(){ sub.send({ type:'armed', id:myId, run:act.run, eta:Date.now()-nato }); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
 }
 
@@ -2068,11 +2137,20 @@ function initApp(){
   var sp=$('splash');
   if (sp){ sp.addEventListener('click', splashGo); sp.addEventListener('touchend', splashGo); }
 
-  var p = new URLSearchParams(location.search);
-  var m = (p.get('m')||'').toUpperCase().trim();
-  var s = (p.get('s')||'').toUpperCase().trim();
-  if (m.length===4) initMagoFeed(m);
-  else if (s.length===4) initSpettFeed(s);
+  var q = new URLSearchParams(location.search);
+  var m = pulisci(q.get('m')), s = q.has('s') ? pulisci(q.get('s')) : null;
+  if (DA_PERCORSO && s===null && !m){
+    // Indirizzo corto: il codice è quello che è stato scritto dopo la barra. Rimetto
+    // l'indirizzo in forma normale, così i filmati si trovano e una ricarica funziona.
+    var r = radice(), resto = '';
+    try { resto = decodeURIComponent(location.pathname.slice(r.length)); } catch(e){}
+    s = pulisci(resto.split('/')[0]);
+    try { history.replaceState(null, '', r + '?s=' + s); } catch(e){}
+  }
+  // Un indirizzo scritto male mostra comunque dei reel normali: la schermata del mago
+  // non deve comparire MAI sul telefono dello spettatore.
+  if (s!==null) initSpettFeed(codiceOk(s) ? s : 'X'+newId().slice(0,6).toUpperCase());
+  else if (codiceOk(m)) initMagoFeed(m);
   else {
     initMagoHome();
     var mem = memLoad('codice', 30); if (mem && mem.code) showCodeScreen(mem.code);   // pagina ricaricata: stesso codice
