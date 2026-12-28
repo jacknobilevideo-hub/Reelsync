@@ -362,7 +362,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · FEED14</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · CANALE15</div>
     </div>
   </div>
 
@@ -619,11 +619,12 @@ var CONFIG = {
   // se l'app non riesce a leggere l'indirizzo corrente).
   github: 'https://jacknobilevideo-hub.github.io/Reelsync/',
 
-  // Canale di comunicazione mago↔spettatore (non cambiare se non sai cosa fai).
-  ntfyPrefix: 'reelsync-magic-',
-
-  // Server di comunicazione mago↔spettatore.
-  ntfyBase: 'https://ntfy.sh',
+  // Collegamento mago↔spettatore: due canali gratuiti usati INSIEME, così se uno
+  // si ferma resta l'altro. (Fino al 16 dicembre 2026 era ntfy.sh, che da allora
+  // rifiuta i messaggi mandati dalle pagine web.) Per la versione in vendita qui
+  // va messo l'indirizzo di un server proprio.
+  prefisso: 'reelsync-magic/',
+  canali: ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'],
 
   // ── VIDEO ──────────────────────────────────────────────────────────
   // L'app funziona benissimo anche SOLO con i gradienti animati colorati.
@@ -687,8 +688,6 @@ var CONFIG = {
 
 // Costanti derivate (per comodità interna — non modificare).
 var GITHUB_URL  = CONFIG.github;
-var NTFY_PREFIX = CONFIG.ntfyPrefix;
-var NTFY_BASE   = CONFIG.ntfyBase;
 var _kpTap = null;   // gancio del tastierino a tocco: lo imposta solo il feed del mago
 var VIDEO_POOL  = CONFIG.videoUrls;
 // Tre gruppi di sfondi SEPARATI: così mago e spettatore, scorrendo i loro reel
@@ -902,62 +901,87 @@ function genCode(){
   for (var i=0;i<4;i++) code += chars[Math.floor(Math.random()*chars.length)];
   return code;
 }
-function codeToTopic(c){ return NTFY_PREFIX + (c||'').toLowerCase(); }
+function codeToTopic(c){ return CONFIG.prefisso + (c||'').toLowerCase(); }
 
-/* ───────── NTFY (comunicazione mago ↔ spettatore) ───────── */
-function ntfySend(topic, payload){
-  try {
-    fetch(NTFY_BASE+'/'+topic, { method:'POST', body:JSON.stringify(payload) })
-      .catch(function(){});
-  } catch(e){}
-}
+/* ───────── COLLEGAMENTO mago ↔ spettatore ─────────
+   Parla MQTT su WebSocket con tutti i canali di CONFIG.canali nello stesso
+   momento. Ogni messaggio parte su tutti e viene consegnato una volta sola.
+   Nei canali non resta scritto niente: se un telefono si perde un messaggio,
+   appena torna si ripresenta e l'altro glielo rimanda. */
 function newId(){ return Math.random().toString(36).slice(2,10) + Date.now().toString(36).slice(-4); }
+function mqPack(head, body){
+  var l=body.length, o=[head];
+  do { var b=l%128; l=Math.floor(l/128); o.push(l ? b|128 : b); } while(l);
+  return new Uint8Array(o.concat(body));
+}
+function mqBytes(t){ var u=unescape(encodeURIComponent(t)), o=[]; for (var i=0;i<u.length;i++) o.push(u.charCodeAt(i)); return o; }
+function mqStr(t){ var b=mqBytes(t); return [b.length>>8, b.length&255].concat(b); }
+function mqText(a){ var t=''; for (var i=0;i<a.length;i++) t+=String.fromCharCode(a[i]); try { return decodeURIComponent(escape(t)); } catch(e){ return ''; } }
 
-// Collegamento in TEMPO REALE (SSE). Se cade, riprova da solo; nel frattempo un
-// controllo lento fa da ponte e si spegne appena il canale veloce torna. Ogni
-// messaggio viene consegnato una volta sola, anche se il server lo ripete.
-function createSubscription(topic){
-  var es=null, cb=null, stopped=false, pollIv=null, retryT=null, watchT=null, fails=0, seen={};
-  function handleRaw(raw){
-    var data, msg;
-    try { data = JSON.parse(raw); } catch(e){ return; }
-    if (!data || data.event!=='message' || !data.message || !cb) return;
-    if (data.id){ if (seen[data.id]) return; seen[data.id]=1; }
-    try { msg = JSON.parse(data.message); } catch(e){ return; }
-    cb(msg, data);
+function createChannel(topic){
+  var cb=null, onUp=null, stopped=false, seen={}, coda=[], links=[];
+
+  function consegna(raw){
+    var msg; try { msg = JSON.parse(raw); } catch(e){ return; }
+    if (!msg || !msg.type || !cb || seen[msg._i]) return;
+    seen[msg._i]=1; cb(msg);
   }
-  // Il server manda un segnale di vita ogni 45 secondi: se non arriva più
-  // niente, il canale è morto senza dirlo (capita uscendo da una galleria o
-  // cambiando rete) e lo riapro.
-  function alive(){ clearTimeout(watchT); if (!stopped) watchT = setTimeout(open, 75000); }
-  function close(){ if (es){ es.onerror=null; es.close(); es=null; } }
-  function open(){
-    clearTimeout(retryT); close();
-    if (stopped) return;
-    if (typeof EventSource==='undefined'){ startPoll(); return; }
-    try { es = new EventSource(NTFY_BASE+'/'+topic+'/sse?since=15m'); } catch(e){ startPoll(); return; }
-    es.onopen = function(){ fails=0; stopPoll(); alive(); };
-    es.onmessage = function(e){ alive(); handleRaw(e.data); };
-    es.addEventListener('keepalive', alive);
-    es.onerror = function(){
-      close(); fails++;
-      if (fails>=2) startPoll();
-      retryT = setTimeout(open, fails<5 ? 2500 : fails<12 ? 8000 : 30000);
-    };
-    alive();
+  function mkLink(url){
+    var L={ up:false }, ws=null, buf=[], n=0, retryT=null, deadT=null, pingT=null;
+    function close(){
+      clearTimeout(retryT); clearTimeout(deadT); clearInterval(pingT); L.up=false; buf=[];
+      if (ws){ ws.onopen=ws.onmessage=ws.onclose=ws.onerror=null; try { ws.close(); } catch(e){} ws=null; }
+    }
+    function retry(){ close(); if (!stopped) retryT = setTimeout(open, Math.min(15000, 1000*Math.pow(2, n++))); }
+    function guard(ms){ clearTimeout(deadT); deadT = setTimeout(retry, ms); }   // nessuna risposta: riapro
+    function open(){
+      close(); if (stopped) return;
+      try { ws = new WebSocket(url, 'mqtt'); } catch(e){ retry(); return; }
+      ws.binaryType='arraybuffer';
+      guard(10000);
+      ws.onopen = function(){ ws.send(mqPack(0x10, mqStr('MQTT').concat([4,2,0,60], mqStr('ur'+newId())))); };
+      ws.onclose = ws.onerror = retry;
+      ws.onmessage = function(e){
+        var a=new Uint8Array(e.data); for (var i=0;i<a.length;i++) buf.push(a[i]);
+        while (ws && packet()){}
+      };
+    }
+    // Legge un pacchetto intero, se c'è già tutto.
+    function packet(){
+      var i=1, m=1, l=0, b;
+      do { if (i>=buf.length) return false; b=buf[i++]; l+=(b&127)*m; m*=128; } while (b&128);
+      if (buf.length < i+l) return false;
+      var h=buf[0], p=buf.slice(i, i+l), k=h>>4; buf=buf.slice(i+l);
+      if (k===2){ if (p[1]!==0){ retry(); return false; } ws.send(mqPack(0x82, [0,1].concat(mqStr(topic), [0]))); }
+      else if (k===9){ if (p[2]===128){ retry(); return false; } pronto(); }
+      else if (k===13) clearTimeout(deadT);
+      else if (k===3 && !(h&1)){ var o=2+p[0]*256+p[1]; if ((h>>1)&3) o+=2; consegna(mqText(p.slice(o))); }
+      return true;
+    }
+    function pronto(){
+      clearTimeout(deadT); n=0; L.up=true;
+      pingT = setInterval(function(){ try { ws.send(new Uint8Array([0xC0,0])); } catch(e){} guard(8000); }, 20000);
+      var ora=Date.now(); coda.forEach(function(c){ if (ora-c.t<12000) L.send(c.p); });   // messaggi rimasti indietro
+      if (onUp) onUp();
+    }
+    L.send = function(p){ if (L.up && ws && ws.readyState===1) try { ws.send(p); } catch(e){} };
+    L.open = function(){ n=0; open(); };
+    L.close = close;
+    return L;
   }
-  function poll(){
-    fetch(NTFY_BASE+'/'+topic+'/json?poll=1&since=15m')
-      .then(function(r){ return r.ok ? r.text() : ''; })
-      .then(function(t){ (t||'').trim().split('\n').forEach(function(l){ if (l.trim()) handleRaw(l); }); })
-      .catch(function(){});
-  }
-  function startPoll(){ if (pollIv || stopped) return; poll(); pollIv = setInterval(poll, 6000); }
-  function stopPoll(){ if (pollIv){ clearInterval(pollIv); pollIv=null; } }
+  function reopen(){ if (!stopped) links.forEach(function(l){ l.open(); }); }
   return {
-    start: function(fn){ cb=fn; open(); window.addEventListener('online', function(){ if (!stopped){ fails=0; open(); } }); },
-    reconnect: function(){ if (stopped) return; fails=0; open(); },
-    stop: function(){ stopped=true; close(); stopPoll(); clearTimeout(retryT); clearTimeout(watchT); cb=null; }
+    // fn riceve i messaggi; su() scatta ogni volta che un canale è pronto.
+    start: function(fn, su){ cb=fn; onUp=su; links=CONFIG.canali.map(mkLink); reopen(); window.addEventListener('online', reopen); },
+    send: function(o){
+      o._i=newId();
+      var p=mqPack(0x30, mqStr(topic).concat(mqBytes(JSON.stringify(o))));
+      coda.push({ t:Date.now(), p:p }); if (coda.length>8) coda.shift();
+      links.forEach(function(l){ l.send(p); });
+    },
+    isUp: function(){ return links.some(function(l){ return l.up; }); },
+    reconnect: reopen,
+    stop: function(){ stopped=true; cb=onUp=null; links.forEach(function(l){ l.close(); }); window.removeEventListener('online', reopen); }
   };
 }
 
@@ -1611,6 +1635,9 @@ function markJoined(){
 }
 
 /* ═════════ MAGO ═════════ */
+// Conferma allo spettatore: gli rimando la sua ora insieme alla mia, così il suo
+// telefono sa di quanto differiscono i due orologi.
+function rispondi(sub, msg){ sub.send({ type:'ack', id:msg.id, re:msg.ts, ts:Date.now() }); }
 function initMagoHome(){
   showView('view-home');
   $('btn-performance').onclick = function(){ showCodeScreen(genCode()); };
@@ -1644,16 +1671,18 @@ function showCodeScreen(code){
     else old();
   };
   memSave('codice', { code:code });                      // se il telefono ricarica, ritrovo questo codice
-  $('new-perf-btn').onclick = function(){ sub.stop(); showCodeScreen(genCode()); };
-  var sub = createSubscription(topic);
-  sub.start(function(msg){
-    if (msg.type==='join'){
-      markJoined();
-      ntfySend(topic, { type:'ack', ts:Date.now() });   // conferma allo spettatore
-    }
-  });
+  $('new-perf-btn').onclick = function(){ chiudi(); showCodeScreen(genCode()); };
+  var sub = createChannel(topic), t0=Date.now();
+  sub.start(function(msg){ if (msg.type==='join'){ markJoined(); rispondi(sub, msg); } },
+            function(){ sub.send({ type:'chi' }); });    // «chi c'è?»: lo spettatore già dentro risponde subito
+  // Se la rete del mago blocca il collegamento, lo dice qui, prima dello spettacolo.
+  var statoIv = setInterval(function(){
+    if (_spettJoined || Date.now()-t0<9000) return;
+    $('code-status').textContent = sub.isUp() ? 'In attesa dello spettatore…' : 'Collegamento assente: prova con i dati mobili';
+  }, 1500);
+  function chiudi(){ clearInterval(statoIv); sub.stop(); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); });
-  $('enter-feed-btn').onclick = function(){ sub.stop(); initMagoFeed(code); };
+  $('enter-feed-btn').onclick = function(){ chiudi(); initMagoFeed(code); };
 }
 
 function initMagoFeed(code){
@@ -1739,8 +1768,9 @@ function initMagoFeed(code){
   function sendActivate(){
     if (confirmed) return;
     tries++;
-    ntfySend(topic, { type:'activate', n:actN, run:run, late:Date.now()-actT0, ts:Date.now() });
-    if (tries<20) actT = setTimeout(sendActivate, tries<6 ? 2000 : 5000);
+    clearTimeout(actT);
+    sub.send({ type:'activate', n:actN, run:run, late:Date.now()-actT0, ts:Date.now() });
+    if (tries<60) actT = setTimeout(sendActivate, tries<8 ? 1500 : 5000);
   }
 
   // ── Tastierino a tocco ──────────────────────────────────────────────
@@ -1844,16 +1874,19 @@ function initMagoFeed(code){
   $('close-btn').onclick = closePanel;
   $('exit-btn').onclick  = goHome;
 
-  var sub = createSubscription(topic);
+  var sub = createChannel(topic);
   sub.start(function(msg){
     if (msg.type==='join'){
-      markJoined();
-      ntfySend(topic, { type:'ack', ts:Date.now() });   // conferma allo spettatore
+      markJoined(); rispondi(sub, msg);
+      if (actT0 && !confirmed) sendActivate();           // era rimasto indietro: glielo rimando subito
     }
     if (msg.type==='armed' && msg.run===run && !confirmed){
       confirmed=true; clearTimeout(actT);
       if (!flashed) spy('ready');
     }
+  }, function(){
+    sub.send({ type:'chi' });
+    if (actT0 && !confirmed) sendActivate();
   });
   // Se il telefono va in background e torna, riapro subito il collegamento.
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
@@ -1896,37 +1929,31 @@ function initSpettFeed(code){
     return r;
   }
 
-  var joinTs = Date.now(), connected=false, joined=false, skew=null;
-  function join(){ ntfySend(topic, { type:'join', id:myId, ts:Date.now() }); }
-  join();
-  // Continua a presentarsi finché il mago non conferma (gestisce ordine di apertura
-  // e messaggi persi). Appena arriva l'ack, smette.
-  var joinIv = setInterval(function(){
-    if (connected){ clearInterval(joinIv); return; }
-    join();
-  }, 7000);
+  // scarto = quanto l'orologio del mago è avanti rispetto al mio (misurato sulla
+  // risposta più veloce): serve a capire se un messaggio mi arriva in ritardo.
+  var connected=false, scarto=null, giro=1e9;
+  function join(){ sub.send({ type:'join', id:myId, ts:Date.now() }); }
+  // Continua a presentarsi finché il mago non risponde, in qualunque ordine si apra.
+  var joinIv = setInterval(function(){ if (connected) clearInterval(joinIv); else join(); }, 4000);
 
-  var sub = createSubscription(topic);
-  sub.start(function(msg, raw){
-    // Differenza tra l'orologio del server e il mio (tengo la minima osservata):
-    // serve a capire se un messaggio mi arriva in ritardo.
-    var d = raw.time ? Date.now() - raw.time*1000 : null;
-    if (d!==null && (skew===null || d<skew)) skew = d;
-    if (msg.type==='join' && msg.id===myId) joined = true;
-    if (msg.type==='ack') connected = true;
+  var sub = createChannel(topic);
+  sub.start(function(msg){
+    if (msg.type==='chi') join();
+    if (msg.type==='ack' && msg.id===myId){
+      connected = true;
+      var g = Date.now()-msg.re;
+      if (g>=0 && g<giro){ giro=g; scarto=msg.ts-msg.re-g/2; }
+    }
     if (msg.type==='activate'){
       if (act){ if (act.run===msg.run) confirm(); return; }
-      // Le attivazioni di una sessione PRECEDENTE stanno nel canale prima del mio
-      // ingresso: le scarto senza affidarmi agli orologi dei due telefoni.
-      if (!joined && !(msg.ts>=joinTs)) return;
-      var age = (d!==null) ? d-skew : 0; if (age<2500) age=0;
-      var cur  = feed.getIdx(), from = idxAt(Date.now() - (msg.late||0) - age);
+      var lag = scarto===null ? 0 : Date.now()-(msg.ts-scarto); if (lag<2500) lag=0;
+      var cur  = feed.getIdx(), from = idxAt(Date.now() - (msg.late||0) - lag);
       if (msg.n>1 && from+msg.n-1 <= cur) from = cur;    // troppo tardi per quel punto: conto da qui
       act = { from:from, n:msg.n, run:msg.run };
       apply(); save(); confirm();
     }
-  });
-  function confirm(){ ntfySend(topic, { type:'armed', id:myId, run:act.run, ts:Date.now() }); }
+  }, join);
+  function confirm(){ sub.send({ type:'armed', id:myId, run:act.run }); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
 }
 
