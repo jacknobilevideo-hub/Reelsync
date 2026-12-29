@@ -262,7 +262,7 @@
 
   /* ====== MAGO: spia + zone segrete ====== */
   @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.15} }
-  .secret-zone { position:absolute; z-index:40; width:96px; height:96px; }
+  .secret-zone { position:absolute; z-index:40; width:96px; height:96px; pointer-events:none; }   /* non ferma più né i tocchi né lo scorrimento: l'angolo lo riconosce handleTap */
   #secret-zone { top:0; right:0; }
   #home-zone { top:0; left:0; }
 
@@ -398,7 +398,7 @@
       </div>
       <button id="prova-btn" class="prova-btn"></button>
       <div class="prova-nota" data-t="provaNota">In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.</div>
-      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · PROVA26</div>
+      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · SCORRI27</div>
     </div>
   </div>
 
@@ -736,6 +736,8 @@ var CONFIG = {
 // Costanti derivate (per comodità interna — non modificare).
 var GITHUB_URL  = CONFIG.github;
 var _kpTap = null;   // gancio del tastierino a tocco: lo imposta solo il feed del mago
+var _kpGiu = null, _kpVia = null;   // dito appoggiato / dito che si muove: servono a prendere la cifra anche scorrendo (solo mago)
+var _homeTap = null; // angolo in alto a sinistra, triplo tocco = esci (solo mago)
 // Modalità prova (solo sul telefono del mago, ricordata su quel telefono).
 var _prova = (function(){ var d = CONFIG.prova!==false; try { var v=localStorage.getItem('ur_prova'); return v===null ? d : v==='1'; } catch(e){ return d; } })();
 var _nota = null;    // diario della prova: lo imposta il feed del mago
@@ -764,8 +766,8 @@ var TX = IT ? {
   codeErr:'Da 3 a 10 lettere o numeri, senza spazi.', err:'Errore: ', unmute:'Tocca per riattivare l’audio',
   provaBtn:'Modalità prova: ', provaOn:'ACCESA', provaOff:'spenta',
   provaNota:'In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.',
-  pNiente:'Nessun numero', pGuida:'cupcake (reel 5) = decine · gatti (reel 6) = unità · da 1 a 9 bastano i gatti',
-  pDecine:'Decine: {d} · ora tocca un gatto (reel 6) per le unità', pPreso:'Numero {n} preso · resta fermo: {s} s',
+  pNiente:'Nessun numero', pGuida:'reel 5 cupcake = decine · reel 6 gatti = unità · vale dove tocchi, oppure da dove parte il dito quando scorri avanti · ultima fila = 0',
+  pDecine:'Decine: {d} · ora le unità, sui gatti (reel 6)', pPreso:'Numero {n} preso · resta fermo: {s} s',
   pPartito:'{n} partito · lo spettatore NON risponde', pSettato:'{n} SETTATO ✓ · questo reel è l’1', pConta:'Sei al {k} di {n}',
   pEcco:'{n} di {n} · questo è il reel UGUALE', pDiverso:'Questo è il reel diverso (apposta)', pPoi:'Da qui in poi tutti uguali',
   pIndietro:'{n} settato · il conto parte dal reel {r}', pLui:'spettatore al {k} di {n}', pSpettSi:'spettatore collegato ✓', pSpettNo:'spettatore NON collegato',
@@ -785,8 +787,8 @@ var TX = IT ? {
   codeErr:'3 to 10 letters or numbers, no spaces.', err:'Error: ', unmute:'Tap to unmute',
   provaBtn:'Rehearsal mode: ', provaOn:'ON', provaOff:'off',
   provaNota:'In rehearsal mode the feed shows, in large type, what is happening. Turn it off before you perform.',
-  pNiente:'No number', pGuida:'cupcakes (reel 5) = tens · cats (reel 6) = units · for 1 to 9 the cats are enough',
-  pDecine:'Tens: {d} · now tap a cat (reel 6) for the units', pPreso:'Number {n} taken · stay still: {s} s',
+  pNiente:'No number', pGuida:'reel 5 cupcakes = tens · reel 6 cats = units · it counts where you tap, or where your finger starts when you swipe forward · bottom row = 0',
+  pDecine:'Tens: {d} · now the units, on the cats (reel 6)', pPreso:'Number {n} taken · stay still: {s} s',
   pPartito:'{n} sent · the spectator is NOT answering', pSettato:'{n} SET ✓ · this reel is number 1', pConta:'You are at {k} of {n}',
   pEcco:'{n} of {n} · this is the MATCHING reel', pDiverso:'This is the different reel (on purpose)', pPoi:'From here on they all match',
   pIndietro:'{n} set · the count starts at reel {r}', pLui:'spectator at {k} of {n}', pSpettSi:'spectator connected ✓', pSpettNo:'spectator NOT connected',
@@ -1702,6 +1704,10 @@ function bindFeedTaps(){
   function handleTap(target, x, y){
     if (isOverlayTarget(target)) return;
     if (_nota) _nota('tocco a '+Math.round(x)+','+Math.round(y));
+    // Angolo in alto a sinistra (solo mago): triplo tocco = esci. Lì un tocco non è mai pausa né like;
+    // sui reel dei numeri resta una cifra come dappertutto.
+    var fr = c.getBoundingClientRect();
+    if (_homeTap && x-fr.left<96 && y-fr.top<96){ _homeTap(); if (_kpTap) _kpTap(x, y); clearTimeout(_tapTimer); _lastTap=0; return; }
     // Sui reel del tastierino conta solo il riquadro segreto: il resto è gioco.
     var kp = $('view-feed').classList.contains('kp');
     var hot = hotspotAt(x, y, kp ? 'disc-btn' : null);
@@ -1722,19 +1728,29 @@ function bindFeedTaps(){
   }
   var touch = ('ontouchstart' in window || navigator.maxTouchPoints>0);
   if (touch){
-    var sx=0, sy=0, moved=false;
+    var sx=0, sy=0, lx=0, ly=0, moved=false;
+    var lontano = function(){ return Math.abs(lx-sx)>16 || Math.abs(ly-sy)>16; };
     c.addEventListener('touchstart', function(e){
-      var t=e.touches[0]; if(t){ sx=t.clientX; sy=t.clientY; } moved=false;
+      var t=e.touches[0]; if(t){ sx=lx=t.clientX; sy=ly=t.clientY; } moved=false;
+      if (_kpGiu && e.touches.length===1) _kpGiu(sx, sy);
     }, { passive:true });
     c.addEventListener('touchmove', function(e){
-      var t=e.touches[0];
-      if (t && (Math.abs(t.clientX-sx)>16 || Math.abs(t.clientY-sy)>16)) moved=true;
+      var t=e.touches[0]; if (!t) return;
+      lx=t.clientX; ly=t.clientY;
+      if (lontano()) moved=true;
+      if (_kpVia) _kpVia(lx-sx, ly-sy, false);
     }, { passive:true });
     c.addEventListener('touchend', function(e){
-      if (moved) return;                  // era uno scroll, non un tap
       var t = e.changedTouches && e.changedTouches[0];
-      handleTap(e.target, t ? t.clientX : sx, t ? t.clientY : sy);
+      if (t){ lx=t.clientX; ly=t.clientY; }
+      // Quando parte lo scorrimento certi telefoni avvisano poco (o per niente) del dito che si muove:
+      // conta anche il punto in cui il dito si è staccato.
+      if (lontano()) moved=true;
+      if (_kpVia) _kpVia(lx-sx, ly-sy, true);
+      if (moved) return;                  // era uno scroll, non un tap
+      handleTap(e.target, lx, ly);
     }, { passive:true });
+    c.addEventListener('touchcancel', function(){ if (_kpVia) _kpVia(lx-sx, ly-sy, true); }, { passive:true });
   } else {
     c.addEventListener('click', function(e){ handleTap(e.target, e.clientX, e.clientY); });
   }
@@ -1827,29 +1843,6 @@ function tripleTap(cb){
     if (count>=3){ count=0; cb(); }
   };
 }
-function bindSecret(elId, cb){
-  var el = $(elId); if (!el) return;
-  var tap=tripleTap(cb), sx=0, sy=0, moved=false;
-  // TOUCH (iPhone/Android)
-  el.addEventListener('touchstart', function(e){
-    var t = e.touches[0] || e.changedTouches[0];
-    if (t){ sx=t.clientX; sy=t.clientY; } moved=false;
-  }, { passive:true });
-  el.addEventListener('touchmove', function(e){
-    var t = e.touches[0] || e.changedTouches[0];
-    if (t && (Math.abs(t.clientX-sx)>16 || Math.abs(t.clientY-sy)>16)) moved=true;
-  }, { passive:true });
-  el.addEventListener('touchend', function(e){
-    e.preventDefault();              // niente click-fantasma né zoom
-    if (moved) return;
-    var t = e.changedTouches[0], cs = currentSlide();
-    if (t && _kpTap && cs && cs.dataset.kp!==undefined) _kpTap(t.clientX, t.clientY);
-    tap();
-  }, { passive:false });
-  // MOUSE (desktop)
-  el.addEventListener('click', function(){ tap(); });
-}
-
 /* ───────── SPIA CONNESSIONE (condivisa code-screen + pannello) ───────── */
 var _spettJoined = false;
 function markJoined(){
@@ -2010,6 +2003,12 @@ function initMagoFeed(code){
   setInterval(provaAgg, 300);
 
   var feed = mountFeed(videos, function(i){
+    // Cifra presa SCORRENDO: il dito era partito da un cupcake o da un gatto, e adesso sono arrivato a un reel dopo.
+    if (kpScorri){
+      var sc=kpScorri; kpScorri=null; kpCand=null;
+      if (i>sc.idx && Date.now()-sc.t<4000 && !toccati[sc.idx]) cifra(sc.pos, sc.d, true);
+    }
+    if (i!==visita){ visita=i; toccati[i]=false; }        // visita nuova a questo reel
     if (armed) resetIdle();
     if (coincIdx!==null && i>=coincIdx && !flashed){ flashed=true; hideDot(); }
     if (!kpOn && i!==spentIdx) kpOn=true;                 // ho cambiato reel: il numero si può rifare
@@ -2018,9 +2017,9 @@ function initMagoFeed(code){
     // (sui telefoni stretti gli oggetti della terza colonna le finiscono sotto).
     var onKp = kpVivo(i, $('slides').children[i]);
     var vf = $('view-feed'); if (vf) vf.classList.toggle('kp', onKp);
-    // Conferma mascherata: sui reel del tastierino il contatore dei like mostra
-    // il numero impostato finora (sparisce da solo una volta armata e lasciato il reel).
-    if (onKp) kpShowMask();
+    // Conferma mascherata: il contatore dei like mostra il numero impostato finora, sui reel dei numeri e,
+    // finché la spia lampeggia, anche sul reel dove sono arrivato (quando parte torna il numero vero del reel).
+    if (onKp || armed) kpShowMask();
     // La griglia dei gatti si disegna solo mentre è sullo schermo.
     var ch = $('slides').children;
     for (var k=0;k<kpIdx.length;k++){
@@ -2097,7 +2096,7 @@ function initMagoFeed(code){
   // solo decine → "3K"; completo → 37 "3,7K", 30 "3K", 7 "700", 99 "9,9K".
   function kpMask(){
     if (kpTens===null && kpUnits===null) return null;
-    if (kpUnits===null) return kpTens===0 ? '0' : kpTens+'K';
+    if (kpUnits===null) return kpTens ? kpTens+'K' : null;   // decine 0 = nessuna decina: il contatore resta quello del reel
     var n = ((kpTens||0)*10 + kpUnits) * 100;
     if (n < 1000) return String(n);
     var k = n/1000; return (k%1 ? String(k).replace('.', TX.dec) : String(k)) + 'K';
@@ -2124,11 +2123,13 @@ function initMagoFeed(code){
     })();
     try { if (navigator.vibrate) navigator.vibrate(15); } catch(e){}
   }
-  function kpSync(){
-    if (kpUnits===null){ blip(1); return; }              // solo decine: conferma breve
+  function kpSync(scorrendo){
+    if (kpUnits===null){ if (kpTens) blip(1); return; }  // solo decine: conferma breve (lo 0 vale «nessuna decina» e non dice niente)
     var n = (kpTens||0)*10 + kpUnits;
     if (n < 1 || n > CONFIG.keypadMax){                  // numero non valido
-      if (armed){ armed=false; hideDot(); }
+      if (armed){ armed=false; hideDot(); nota('numero annullato'); }
+      // Passato dai due reel partendo dal basso (0 e 0): nessun numero, e nessun segnale. È il modo di scorrerli «a vuoto».
+      if (scorrendo){ kpTens=null; kpUnits=null; return; }
       blip(2); nota('numero non valido ('+n+')'); lampo(TX.pZero); return;
     }
     if (actT0) nuovaCorsa();                             // numero rifatto dopo una coincidenza già partita
@@ -2155,13 +2156,51 @@ function initMagoFeed(code){
       d = kpDigitAt(x, y, $('feed-container').getBoundingClientRect(), kc);
     }
     if (d===null) return true;                           // zona morta: né cifra né pausa
-    if (pos===0) kpTens=d; else kpUnits=d;
-    nota((pos===0 ? 'decine ' : 'unità ')+d); lampoFino=0;
-    kpSync();
-    kpShowMask(); provaAgg();
+    kpCand=null; toccati[idx]=true;                      // cifra toccata: lo scorrimento con cui lascio questo reel non la cambia
+    cifra(pos, d, false);
     // il tocco fa anche la cosa normale: pausa (e ripresa al ritocco)
     if (CONFIG.keypadPause) togglePause();
     return true;
+  };
+  function cifra(pos, d, scorrendo){
+    if (pos===0) kpTens=d; else kpUnits=d;
+    nota((pos===0 ? 'decine ' : 'unità ')+d+(scorrendo ? ' (scorrendo)' : '')); lampoFino=0;
+    kpSync(scorrendo);
+    kpShowMask(); provaAgg();
+  }
+  // ── Cifra presa scorrendo ──
+  // Il dito si appoggia su un cupcake o su un gatto (reel fermo, tastierino vivo): è una cifra «candidata».
+  // Se poi il dito sale (scorro verso il reel dopo) la candidata è promossa, e diventa cifra quando arrivo al reel dopo.
+  // Scorrere indietro non scrive niente. Partire dall'ultima fila vale 0.
+  var kpCand=null, kpScorri=null, toccati={}, visita=-1;
+  _kpGiu = function(x, y){
+    kpCand=null;
+    var idx=feed.getIdx(), cur=$('slides').children[idx], f=$('feed-container');
+    if (!cur || Math.abs(f.scrollTop-cur.offsetTop)>4) return;            // il feed si sta ancora muovendo: non è una partenza pulita
+    if (!kpVivo(idx, cur) || toccati[idx]) return;
+    var pos=+cur.dataset.kp, kc=KP[pos], d=null; if (!kc) return;
+    if (kc.kind!=='video') d = cur._pad ? cur._pad.tap(x, y) : null;
+    else d = kpDigitAt(x, y, f.getBoundingClientRect(), kc);
+    if (d!==null) kpCand={ idx:idx, pos:pos, d:d };
+  };
+  _kpVia = function(dx, dy, fine){                       // dy < 0: il dito sale = vado al reel dopo
+    if (kpCand && kpScorri!==kpCand && dy<-24 && Math.abs(dy)>Math.abs(dx)){ kpScorri=kpCand; kpScorri.t=Date.now(); }
+    else if (kpCand && kpScorri===kpCand && dy>-10) kpScorri=null;          // il dito è tornato giù: ripensamento
+    if (!fine) return;
+    var sc = (kpCand && kpScorri===kpCand) ? kpScorri : null; kpCand=null;
+    // Dito staccato dopo essere salito di un bel po'. Se è stato un colpetto corto il telefono riporterebbe indietro
+    // il reel (succede partendo dalla prima fila in alto, dove il dito ha poca strada): allora al reel dopo ci vado
+    // io. Così, sui reel dei numeri, uno scorrimento verso l'alto partito da una cifra porta SEMPRE al reel dopo.
+    if (sc && dy<-40){
+      var spingi = function(){
+        if (kpScorri!==sc) return;                       // già arrivato (cifra presa), oppure è cominciato un gesto nuovo
+        var f=$('feed-container'), cur=$('slides').children[sc.idx], nx=$('slides').children[sc.idx+1];
+        if (!cur || !nx || f.scrollTop > cur.offsetTop + cur.offsetHeight*.5) return;   // sta già andando avanti da solo
+        sc.t=Date.now(); nota('colpetto corto: al reel dopo ci vado io');
+        try { f.scrollTo({ top:nx.offsetTop, behavior:'smooth' }); } catch(e){ f.scrollTop=nx.offsetTop; }
+      };
+      setTimeout(spingi, 420); setTimeout(spingi, 1050);  // due volte: certi telefoni, finché il reel sta tornando indietro, non ascoltano
+    }
   };
 
   // pannello regia
@@ -2217,7 +2256,7 @@ function initMagoFeed(code){
   function openPanel(){ _fkAt = Date.now(); diag(); $('control-panel').classList.add('open'); }
   function closePanel(){ $('control-panel').classList.remove('open'); }
   _discTap = tripleTap(openPanel);
-  bindSecret('home-zone', goHome);
+  _homeTap = tripleTap(goHome);
   $('panel-bg').onclick = function(){ if (!appenaAperto()) closePanel(); };
   $('close-btn').onclick = closePanel;
   $('exit-btn').onclick  = goHome;
