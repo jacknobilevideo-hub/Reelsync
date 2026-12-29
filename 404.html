@@ -236,6 +236,16 @@
   }
   #pause-icon.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
 
+  /* ====== AUDIO SPENTO: "tocca per riattivare l'audio" (come YouTube aperto dal browser) ====== */
+  #unmute {
+    position:absolute; left:12px; top:calc(env(safe-area-inset-top, 0px) + 52px); z-index:13;
+    display:none; align-items:center; gap:7px; padding:7px 11px 7px 8px; border-radius:3px;
+    background:#fff; color:#0f0f0f; font:500 12.5px/1 Roboto, Arial, sans-serif; letter-spacing:.2px; text-transform:uppercase;
+    box-shadow:0 1px 4px rgba(0,0,0,.35); pointer-events:none; white-space:nowrap;
+  }
+  #unmute.show { display:flex; }
+  #unmute svg { width:20px; height:20px; flex:none; }
+
   /* ====== HEART BURST (double tap) ====== */
   #heart-burst {
     position:absolute; top:50%; left:50%; transform:translate(-50%,-50%) scale(0);
@@ -369,7 +379,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · SOCIAL23</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · AUDIO24</div>
     </div>
   </div>
 
@@ -415,6 +425,7 @@
 
     <div id="yt-progress"><div id="yt-progress-fill"><div id="yt-knob"></div></div></div>
     <div id="pause-icon"><svg viewBox="0 0 24 24" width="40" height="40" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
+    <div id="unmute"><svg viewBox="0 0 24 24" fill="#0f0f0f"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg><span id="unmute-t">Tocca per riattivare l’audio</span></div>
     <div id="heart-burst"><svg viewBox="0 0 24 24" width="100" height="100"><path fill="#fff" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></div>
 
     <div class="secret-zone" id="home-zone"></div>
@@ -654,6 +665,8 @@ var CONFIG = {
   // fermo immagine. Se un filmato non carica resta il fermo immagine: lo schermo
   // non è mai vuoto e non compaiono icone di errore.
   videosEnabled: true,
+  // I reel hanno l'audio (voci, musica, rumori). false = tutto muto, come prima.
+  audio: true,
 
   // ── TEMPI (millisecondi) ───────────────────────────────────────────
   idleActivate: 7000,   // secondi di fermo prima che scatti la coincidenza
@@ -705,14 +718,14 @@ var TX = IT ? {
   wait:'In attesa dello spettatore…', wait2:'In attesa…', joined:'Spettatore connesso ✓',
   nolink:'Collegamento assente: prova con i dati mobili',
   copyBtn:'Copia link spettatore', copied:'Link copiato ✓', notCopied:'Non copiato: tieni premuto sul link qui sopra',
-  codeErr:'Da 3 a 10 lettere o numeri, senza spazi.', err:'Errore: '
+  codeErr:'Da 3 a 10 lettere o numeri, senza spazi.', err:'Errore: ', unmute:'Tocca per riattivare l’audio'
 } : {
   sub:'Subscribe', subOn:'Subscribed', share:'Share', cmt:' comments', reply:'Reply', h:'h ago', d:'d ago',
   follow:'Follow', followOn:'Following', copy:'Copy link', msg:'Messages', more:'More', mln:'M', dec:'.',
   wait:'Waiting for the spectator…', wait2:'Waiting…', joined:'Spectator connected ✓',
   nolink:'No connection: try mobile data',
   copyBtn:'Copy spectator link', copied:'Link copied ✓', notCopied:'Not copied: press and hold the link above',
-  codeErr:'3 to 10 letters or numbers, no spaces.', err:'Error: ',
+  codeErr:'3 to 10 letters or numbers, no spaces.', err:'Error: ', unmute:'Tap to unmute',
   // scritte fisse delle schermate (quelle italiane sono già scritte nella pagina)
   splash:'If this screen doesn’t go away, open the app from its link, not from the file.',
   homeSub:'digital mentalism studio', perf:'NEW PERFORMANCE',
@@ -1242,11 +1255,59 @@ function slideUrl(sl){
   if (sl.dataset.kpurl){ var k=_kpUrl[+sl.dataset.kp]; return typeof k==='string' ? k : sl.dataset.kpurl; }
   return sl.dataset.vidurl || null;
 }
+/* ───────── AUDIO ─────────
+   I reel hanno l'audio. Un telefono lascia partire un video con l'audio solo dopo un tocco vero (uno scorrimento
+   non vale): fino a quel momento il video va muto e in alto c'è «Tocca per riattivare l'audio», come su YouTube
+   aperto dal browser. Il <video> è sempre lo stesso, quindi l'audio acceso da un tocco resta acceso per tutti i
+   reel che seguono. Se il telefono rifiuta l'audio non si ferma niente: il video riparte muto e si riprova al
+   prossimo tocco. */
+var _audio = { si: CONFIG.audio!==false, acceso:false, gesto:false, t:0, cambio:0 };
+function audioPill(){
+  var p=$('unmute'); if (!p) return;
+  p.classList.toggle('show', !!(_audio.si && _vid && _vid.muted && !_vid.paused && _vid.getAttribute('src')));
+}
+function audioMuto(){ return !(_audio.si && (_audio.acceso || _audio.gesto)); }
+function audioRifiutato(v){               // il telefono non vuole l'audio adesso
+  _audio.acceso=false; _audio.gesto=false;
+  if (v) v.muted=true;
+  audioPill();
+}
+function avvia(v, ok){                    // fa partire il video; se l'audio viene rifiutato riparte muto
+  var p; try { p=v.play(); } catch(e){ return; }
+  if (!p || !p.then){ if (ok) ok(); return; }
+  p.then(function(){
+    if (_audio.si && !v.muted) _audio.acceso=true;
+    audioPill(); if (ok) ok();
+  }).catch(function(e){
+    if (!v.muted && e && e.name==='NotAllowedError'){
+      audioRifiutato(v);
+      var q; try { q=v.play(); } catch(e2){ return; }
+      if (q && q.then) q.then(function(){ audioPill(); if (ok) ok(); }).catch(function(){});
+    }
+  });
+}
+function audioTocco(){                    // chiamata dentro un tocco vero: accende l'audio del video che sta andando
+  if (!_audio.si) return;
+  _audio.gesto=true;
+  if (_audio.acceso || !_vid || !_vid.getAttribute('src') || !_vid.muted) return;
+  _vid.muted=false; _audio.acceso=true; _audio.t=Date.now();
+  audioPill();
+  if (!_paused){ _kickedAt=Date.now(); avvia(_vid); }   // questo tocco ha acceso l'audio: non vale come pausa
+}
 function makeVid(){
   var v=document.createElement('video'); v.className='slide-vid';
   v.muted=true; v.loop=true; v.playsInline=true;
   ['muted','playsinline','webkit-playsinline','disableremoteplayback'].forEach(function(a){ v.setAttribute(a,''); });
   v.setAttribute('preload','auto');
+  ['playing','pause','volumechange','emptied'].forEach(function(n){ v.addEventListener(n, audioPill); });
+  v.addEventListener('pause', function(){
+    // iPhone: se l'audio viene acceso fuori da un tocco che lui considera valido, ferma il video.
+    // Lo rimetto muto e lo faccio ripartire: lo schermo non resta mai fermo.
+    var ora=Date.now();
+    if (_audio.acceso && !_paused && !document.hidden && ora-_audio.t<1500 && ora-_audio.cambio>500){
+      audioRifiutato(v); avvia(v);
+    }
+  });
   v.addEventListener('timeupdate', function(){                // barra di avanzamento rossa
     var f=$('yt-progress-fill');
     if (f && v.duration) f.style.width = Math.min(100, v.currentTime/v.duration*100) + '%';
@@ -1257,10 +1318,11 @@ function activateVideo(slide){
   if (!CONFIG.videosEnabled || !slide) return;
   if (!_vid) _vid=makeVid();
   if (_vid.parentNode===slide){                               // è già qui: lo faccio solo ripartire
-    if (_vid.paused && !_paused) _vid.play().catch(function(){});
+    if (_vid.paused && !_paused) avvia(_vid);
     return;
   }
   var v=_vid, turno=++_turno, u=slideUrl(slide), cands=[], ci=0, fatto=false;
+  _audio.cambio=Date.now();
   if (v.parentNode){ v.parentNode.classList.remove('vid-on'); try { v.pause(); } catch(e){} }
   v.classList.remove('ready','failed');
   if (v.getAttribute('src')){ v.removeAttribute('src'); try { v.load(); } catch(e){} }   // mai un'immagine del reel di prima
@@ -1273,8 +1335,10 @@ function activateVideo(slide){
   var cane=null;
   function parti(){
     if (turno!==_turno) return;
+    _audio.cambio=Date.now();
     v.src=cands[ci]; try { v.load(); } catch(e){}
-    if (!_paused){ var p=v.play(); if (p && p.then) p.then(function(){ _sbloccato=true; mostra(); }).catch(function(){}); }
+    v.muted=audioMuto();
+    if (!_paused) avvia(v, function(){ if (turno===_turno){ _sbloccato=true; mostra(); } });
     // Il filmato tenuto in memoria non dà segni di vita: non aspetto, lo prendo dalla rete.
     clearTimeout(cane);
     if (/^blob:/.test(cands[ci])) cane=setTimeout(function(){
@@ -1372,8 +1436,7 @@ function kickVideo(){
   if (!_vid || _vid.parentNode!==s){ activateVideo(s); _kickedAt=Date.now(); return; }
   if (_vid.paused){
     _kickedAt=Date.now();
-    var p=_vid.play();
-    if (p && p.then) p.then(function(){ _vid.classList.add('ready'); }).catch(function(){});
+    avvia(_vid, function(){ _vid.classList.add('ready'); });
   }
 }
 
@@ -1520,7 +1583,7 @@ function togglePause(){
     if (vid){ try { vid.pause(); } catch(e){} }
     $('pause-icon').classList.add('show');
   } else {
-    if (vid){ vid.play().catch(function(){}); }
+    if (vid) avvia(vid);
     $('pause-icon').classList.remove('show');
   }
 }
@@ -2051,7 +2114,7 @@ function splashGo(){
   // la dismissione (spesso un tap) sblocca l'autoplay su iOS: riavvia il 1° video
   if (_activeSlide){
     var v = _activeSlide.querySelector('.slide-vid');
-    if (v) v.play().catch(function(){});
+    if (v) avvia(v);
   }
 }
 
@@ -2072,6 +2135,13 @@ function initApp(){
   setTimeout(splashGo, 2600);
   try { traduci(); bindFeedTaps(); bindSidebar(); } catch(e){ reportErr(e); }
   probeKeypadVideos();
+  // Audio: un tocco fermo lo accende; uno scorrimento no (il telefono non lo conterebbe e fermerebbe il video).
+  var _ax=0, _ay=0, _am=false;
+  document.addEventListener('touchstart', function(e){ var t=e.touches[0]; if (t){ _ax=t.clientX; _ay=t.clientY; } _am=false; }, { passive:true, capture:true });
+  document.addEventListener('touchmove', function(e){ var t=e.touches[0]; if (t && (Math.abs(t.clientX-_ax)>12 || Math.abs(t.clientY-_ay)>12)) _am=true; }, { passive:true, capture:true });
+  document.addEventListener('touchend', function(){ if (!_am) audioTocco(); }, { passive:true, capture:true });
+  document.addEventListener('click', audioTocco, true);
+  var ut=$('unmute-t'); if (ut) ut.textContent=TX.unmute;
   document.addEventListener('touchstart', kickVideo, { passive:true });
   document.addEventListener('touchend', kickVideo, { passive:true });   // Safari riconosce il gesto qui
   document.addEventListener('click', kickVideo);
