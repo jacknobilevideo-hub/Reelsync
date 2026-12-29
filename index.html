@@ -398,7 +398,7 @@
       </div>
       <button id="prova-btn" class="prova-btn"></button>
       <div class="prova-nota" data-t="provaNota">In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.</div>
-      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · SCORRI27</div>
+      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · FERMO28</div>
     </div>
   </div>
 
@@ -737,6 +737,7 @@ var CONFIG = {
 var GITHUB_URL  = CONFIG.github;
 var _kpTap = null;   // gancio del tastierino a tocco: lo imposta solo il feed del mago
 var _kpGiu = null, _kpVia = null;   // dito appoggiato / dito che si muove: servono a prendere la cifra anche scorrendo (solo mago)
+var _ditoGiu = false, _ditoT = 0;   // c'è un dito sul feed adesso · l'ultima volta che un dito (o la rotella) ha mosso il feed
 var _homeTap = null; // angolo in alto a sinistra, triplo tocco = esci (solo mago)
 // Modalità prova (solo sul telefono del mago, ricordata su quel telefono).
 var _prova = (function(){ var d = CONFIG.prova!==false; try { var v=localStorage.getItem('ur_prova'); return v===null ? d : v==='1'; } catch(e){ return d; } })();
@@ -771,7 +772,7 @@ var TX = IT ? {
   pPartito:'{n} partito · lo spettatore NON risponde', pSettato:'{n} SETTATO ✓ · questo reel è l’1', pConta:'Sei al {k} di {n}',
   pEcco:'{n} di {n} · questo è il reel UGUALE', pDiverso:'Questo è il reel diverso (apposta)', pPoi:'Da qui in poi tutti uguali',
   pIndietro:'{n} settato · il conto parte dal reel {r}', pLui:'spettatore al {k} di {n}', pSpettSi:'spettatore collegato ✓', pSpettNo:'spettatore NON collegato',
-  pReel:'reel ', pProva:'MODALITÀ PROVA', pZero:'Lo 0 da solo non è un numero', pNonVivo:'Numero appena partito da questo reel: qui il tocco è solo una pausa',
+  pReel:'reel ', pProva:'MODALITÀ PROVA', pZero:'Lo 0 da solo non è un numero', pNoDec:'Decine NON lette: torna al reel 5 e rifalle', pNoUni:'Unità NON lette: torna al reel 6 e rifalle', pResta:' · resta valido il {n}', dIgnota:'una cifra non è stata letta, rifalla', pNonVivo:'Numero appena partito da questo reel: qui il tocco è solo una pausa',
   dDiario:'Ultimi fatti:',
   dLink:'Collegamento: ', dOk:'attivo', dNo:'ASSENTE (prova con i dati mobili)', dSpett:'Spettatore: ', dSi:'collegato', dAperta:'pagina aperta da ',
   dNoSpett:'NON collegato', dNum:'Numero: ', dNessuno:'nessuno', dDecine:'decine ', dParte:'parte fra {s} s se resti fermo su un reel',
@@ -792,7 +793,7 @@ var TX = IT ? {
   pPartito:'{n} sent · the spectator is NOT answering', pSettato:'{n} SET ✓ · this reel is number 1', pConta:'You are at {k} of {n}',
   pEcco:'{n} of {n} · this is the MATCHING reel', pDiverso:'This is the different reel (on purpose)', pPoi:'From here on they all match',
   pIndietro:'{n} set · the count starts at reel {r}', pLui:'spectator at {k} of {n}', pSpettSi:'spectator connected ✓', pSpettNo:'spectator NOT connected',
-  pReel:'reel ', pProva:'REHEARSAL MODE', pZero:'0 alone is not a number', pNonVivo:'The number has just started from this reel: here a tap is only a pause',
+  pReel:'reel ', pProva:'REHEARSAL MODE', pZero:'0 alone is not a number', pNoDec:'Tens NOT read: go back to reel 5 and redo them', pNoUni:'Units NOT read: go back to reel 6 and redo them', pResta:' · {n} is still set', dIgnota:'a digit was not read, redo it', pNonVivo:'The number has just started from this reel: here a tap is only a pause',
   dDiario:'Latest events:',
   dLink:'Connection: ', dOk:'up', dNo:'DOWN (try mobile data)', dSpett:'Spectator: ', dSi:'connected', dAperta:'page open for ',
   dNoSpett:'NOT connected', dNum:'Number: ', dNessuno:'none', dDecine:'tens ', dParte:'fires in {s} s if you stay on one reel',
@@ -1589,6 +1590,16 @@ function mountFeed(videos, onArrive){
     // attacca i reel condivisi (identici per mago e spettatore via seed).
     patch: function(fromIdx, count, condivisi, oddOne, filler, base){
       var coincAbs = fromIdx + count - 1;
+      // Il reel che ho davanti non si deve muovere mentre ricostruisco la fila. Certi browser, quando la fila cambia,
+      // «riagganciano» il feed a un altro reel: se succede lo rimetto subito a posto. Solo se il feed era FERMO e
+      // nessun dito l'ha toccato da almeno un secondo (né lo tocca dopo): chi sta scorrendo non va disturbato.
+      var alto0 = container.clientHeight||1, fermoIdx = Math.round(container.scrollTop/alto0), quando = Date.now();
+      var eraFermo = !_ditoGiu && quando-_ditoT > 1000 && Math.abs(container.scrollTop - fermoIdx*alto0) < 2;
+      var rimetti = function(){
+        if (!eraFermo || _ditoGiu || _ditoT > quando) return;
+        var sf = slidesEl.children[fermoIdx];
+        if (sf && Math.round(container.scrollTop/(container.clientHeight||1)) !== fermoIdx) container.scrollTop = sf.offsetTop;
+      };
       var all = Array.prototype.slice.call(slidesEl.children);
       // Numero RIFATTO sullo stesso feed: dei reel comuni rimasti dalla coincidenza di prima, quelli da dopo il reel
       // che ho davanti fino alla coincidenza nuova tornano reel MIEI. Altrimenti i due telefoni potrebbero
@@ -1629,6 +1640,7 @@ function mountFeed(videos, onArrive){
       requestAnimationFrame(fitSlides);
       setTimeout(fitSlides, 150);
       setTimeout(fitSlides, 500);
+      rimetti(); requestAnimationFrame(function(){ rimetti(); requestAnimationFrame(rimetti); }); setTimeout(rimetti, 60); setTimeout(rimetti, 120);
       var reactivate = function(){
         curIdx = -1;
         var nowIdx = Math.round(container.scrollTop / (container.clientHeight||1));
@@ -1732,6 +1744,7 @@ function bindFeedTaps(){
     var lontano = function(){ return Math.abs(lx-sx)>16 || Math.abs(ly-sy)>16; };
     c.addEventListener('touchstart', function(e){
       var t=e.touches[0]; if(t){ sx=lx=t.clientX; sy=ly=t.clientY; } moved=false;
+      _ditoGiu=true; _ditoT=Date.now();
       if (_kpGiu && e.touches.length===1) _kpGiu(sx, sy);
     }, { passive:true });
     c.addEventListener('touchmove', function(e){
@@ -1743,6 +1756,7 @@ function bindFeedTaps(){
     c.addEventListener('touchend', function(e){
       var t = e.changedTouches && e.changedTouches[0];
       if (t){ lx=t.clientX; ly=t.clientY; }
+      _ditoGiu = !!(e.touches && e.touches.length); _ditoT=Date.now();
       // Quando parte lo scorrimento certi telefoni avvisano poco (o per niente) del dito che si muove:
       // conta anche il punto in cui il dito si è staccato.
       if (lontano()) moved=true;
@@ -1750,10 +1764,11 @@ function bindFeedTaps(){
       if (moved) return;                  // era uno scroll, non un tap
       handleTap(e.target, lx, ly);
     }, { passive:true });
-    c.addEventListener('touchcancel', function(){ if (_kpVia) _kpVia(lx-sx, ly-sy, true); }, { passive:true });
+    c.addEventListener('touchcancel', function(){ _ditoGiu=false; _ditoT=Date.now(); if (_kpVia) _kpVia(lx-sx, ly-sy, true, true); }, { passive:true });
   } else {
     c.addEventListener('click', function(e){ handleTap(e.target, e.clientX, e.clientY); });
   }
+  c.addEventListener('wheel', function(){ _ditoT=Date.now(); }, { passive:true });
 }
 
 /* ───────── PANNELLI FAKE (commenti, profilo, musica, condividi) ───────── */
@@ -1980,6 +1995,7 @@ function initMagoFeed(code){
     if (!_prova){ b.className=''; return; }
     var i=feed.getIdx(), col='', t, s=[], lui=false;
     if (Date.now()<lampoFino){ t=lampoTxt; col='rosso'; }
+    else if (!armed && (ignota[0] || ignota[1])){ t = (ignota[0] ? TX.pNoDec : TX.pNoUni) + (actT0 && confirmed ? TX.pResta.replace('{n}', actN) : ''); col='rosso'; }
     else if (armed){ t=TX.pPreso.replace('{n}', selectedNum).replace('{s}', Math.max(0, Math.ceil((idleEnd-Date.now())/1000))); col='giallo'; }
     else if (kpTens!==null){ t=TX.pDecine.replace('{d}', kpTens); col='giallo'; }
     else if (actT0 && coincIdx!==null){
@@ -2004,11 +2020,17 @@ function initMagoFeed(code){
 
   var feed = mountFeed(videos, function(i){
     // Cifra presa SCORRENDO: il dito era partito da un cupcake o da un gatto, e adesso sono arrivato a un reel dopo.
-    if (kpScorri){
-      var sc=kpScorri; kpScorri=null; kpCand=null;
-      if (i>sc.idx && Date.now()-sc.t<4000 && !toccati[sc.idx]) cifra(sc.pos, sc.d, true);
+    kpChiudi(i);
+    // Vale anche se il telefono non ha ancora avvisato che il dito saliva: se il feed è passato al reel dopo con il
+    // dito ancora appoggiato dov'era partito, ho scorso da lì.
+    if (kpCand && i>kpCand.idx){ var cd=kpCand; kpCand=null; if (kpBuona(cd)) cifra(cd.pos, cd.d, true); }
+    if (i!==visita){                                      // visita nuova a questo reel
+      var prima=visita, slp=$('slides').children[prima];
+      if (prima>=0 && i>prima && ditoQui && !scrittaQui && kpScrivo(prima, slp)) nonLetta(+slp.dataset.kp);
+      visita=i; toccati[i]=false; ditoQui=ditoGiu; scrittaQui=false;   // se arrivo col dito ancora appoggiato, il dito c'è anche in questa visita
+      var sli=$('slides').children[i];
+      if (prima>i && actT0 && sli && sli.dataset.kp!==undefined) rifaccio=true;   // tornato indietro a un reel dei numeri con un numero già partito: lo voglio rifare
     }
-    if (i!==visita){ visita=i; toccati[i]=false; }        // visita nuova a questo reel
     if (armed) resetIdle();
     if (coincIdx!==null && i>=coincIdx && !flashed){ flashed=true; hideDot(); }
     if (!kpOn && i!==spentIdx) kpOn=true;                 // ho cambiato reel: il numero si può rifare
@@ -2049,6 +2071,7 @@ function initMagoFeed(code){
     var fromIdx = feed.getIdx();
     coincIdx = fromIdx + selectedNum - 1;
     kpOn=false; spentIdx=fromIdx; kpTens=null; kpUnits=null;   // numero consumato: il prossimo si scrive da capo
+    kpCand=null; kpScorri=null; kpPrima=null; ignota=[false,false]; rifaccio=false;   // e un gesto rimasto a metà non conta più
     // reel "diverso": il reel del mago che sarebbe venuto comunque a quel punto (mai uguale a quello dello spettatore)
     feed.patch(fromIdx, selectedNum, condivisiDi(code, run), tutti[(coincIdx+1) % tutti.length], mFill, tutti);
     segnaCoinc();
@@ -2096,6 +2119,7 @@ function initMagoFeed(code){
   // solo decine → "3K"; completo → 37 "3,7K", 30 "3K", 7 "700", 99 "9,9K".
   function kpMask(){
     if (kpTens===null && kpUnits===null) return null;
+    if (ignota[0] || ignota[1]) return null;             // una cifra non è stata letta: niente conferma finta
     if (kpUnits===null) return kpTens ? kpTens+'K' : null;   // decine 0 = nessuna decina: il contatore resta quello del reel
     var n = ((kpTens||0)*10 + kpUnits) * 100;
     if (n < 1000) return String(n);
@@ -2124,6 +2148,10 @@ function initMagoFeed(code){
     try { if (navigator.vibrate) navigator.vibrate(15); } catch(e){}
   }
   function kpSync(scorrendo){
+    if (ignota[0] || ignota[1]){                         // manca una cifra non letta: il numero non si arma, e lo dico
+      if (armed && armatoDa==='reel'){ armed=false; hideDot(); nota('numero annullato'); }
+      blip(2); lampo(ignota[0] ? TX.pNoDec : TX.pNoUni); return;
+    }
     if (kpUnits===null){ if (kpTens) blip(1); return; }  // solo decine: conferma breve (lo 0 vale «nessuna decina» e non dice niente)
     var n = (kpTens||0)*10 + kpUnits;
     if (n < 1 || n > CONFIG.keypadMax){                  // numero non valido
@@ -2138,11 +2166,11 @@ function initMagoFeed(code){
     var bs = document.querySelectorAll('.num-btn');
     for (var k=0;k<bs.length;k++) bs[k].classList.toggle('sel', parseInt(bs[k].textContent,10)===n);
     $('activate-btn').disabled = false;
-    armed = true; resetIdle();
+    armed = true; armatoDa='reel'; resetIdle();
     try { if (navigator.vibrate) navigator.vibrate([15,60,15]); } catch(e){}
   }
   _kpTap = function(x, y){
-    var idx = feed.getIdx(), cur = $('slides').children[idx];
+    var idx = kpQui($('feed-container')), cur = $('slides').children[idx];
     if (!kpVivo(idx, cur)){                               // non è un reel dei numeri, o lì adesso il tocco è un tocco normale
       if (cur && cur.dataset.kp!==undefined && !kpOn){ nota('tocco normale: numero appena partito da questo reel'); lampo(TX.pNonVivo); }
       return false;
@@ -2151,7 +2179,7 @@ function initMagoFeed(code){
     if (!kc) return false;
     if (kc.kind!=='video'){
       var sl = $('slides').children[idx];
-      d = (sl && sl._pad) ? sl._pad.tap(x, y) : null;   // risponde al tocco e dice la cifra
+      d = (sl && sl._pad) ? sl._pad.tap(x, y - kpFuori($('feed-container'), cur)) : null;   // la cifra che sta lì a reel fermo
     } else {
       d = kpDigitAt(x, y, $('feed-container').getBoundingClientRect(), kc);
     }
@@ -2164,42 +2192,120 @@ function initMagoFeed(code){
   };
   function cifra(pos, d, scorrendo){
     if (pos===0) kpTens=d; else kpUnits=d;
+    ignota[pos]=false; scrittaQui=true;
     nota((pos===0 ? 'decine ' : 'unità ')+d+(scorrendo ? ' (scorrendo)' : '')); lampoFino=0;
     kpSync(scorrendo);
     kpShowMask(); provaAgg();
   }
   // ── Cifra presa scorrendo ──
-  // Il dito si appoggia su un cupcake o su un gatto (reel fermo, tastierino vivo): è una cifra «candidata».
-  // Se poi il dito sale (scorro verso il reel dopo) la candidata è promossa, e diventa cifra quando arrivo al reel dopo.
+  // Il dito si appoggia su un cupcake o su un gatto (tastierino vivo): è una cifra «candidata». Se poi il dito sale
+  // (scorro verso il reel dopo) la candidata è promossa, e diventa cifra quando il feed è passato a un reel dopo.
   // Scorrere indietro non scrive niente. Partire dall'ultima fila vale 0.
-  var kpCand=null, kpScorri=null, toccati={}, visita=-1;
+  var kpCand=null, kpScorri=null, kpPrima=null, toccati={}, visita=-1;
+  var KP_ARRIVA = .45, KP_VA = .05;                      // quanto può essere fuori posto il reel che ho davanti · oltre quanto «se ne sta andando»
+  function kpFuori(f, sl){ return f.scrollTop - sl.offsetTop; }   // di quanto il reel è fuori posto (0 = fermo)
+  // Il reel che ho davanti, misurato sulla posizione del feed: non aspetto che il browser avvisi che è «arrivato».
+  function kpQui(f){ var i=Math.round(f.scrollTop/(f.clientHeight||1)); return $('slides').children[i] ? i : feed.getIdx(); }
+  function kpBuona(p){ return Date.now()-p.t<4000 && !toccati[p.idx]; }
+  // Uno scorrimento partito da una cifra «si chiude» appena vedo il feed su un altro reel: se è un reel dopo, la cifra
+  // vale; se è uno prima, niente. Possono essercene due in fila (chi fa tre colpetti di seguito: il secondo è quello
+  // delle decine, il terzo è già quello delle unità, fatto prima che il reel delle unità arrivi): kpPrima e kpScorri.
+  function kpChiudi(i){
+    var q=kpPrima;
+    if (q){
+      if (i===q.idx) return;                             // il feed è ancora sul reel del primo: restano in sospeso tutti e due
+      kpPrima=null; if (i>q.idx && kpBuona(q)) cifra(q.pos, q.d, true);
+    }
+    var p=kpScorri; if (!p || i===p.idx) return;
+    kpScorri=null; if (kpCand===p) kpCand=null;
+    if (i>p.idx && kpBuona(p)) cifra(p.pos, p.d, true);
+  }
+  // Cifra NON letta. Se esco IN AVANTI col dito da un reel dei numeri e in quella visita nessuna cifra è stata scritta
+  // (né toccata, né letta dallo scorrimento), quella cifra resta «ignota»: il numero fatto dai reel non si arma finché
+  // non la rifaccio. Meglio un numero che NON parte, e si vede, di un numero sbagliato che parte.
+  var ditoGiu=false, ditoQui=false, scrittaQui=false, ignota=[false,false], armatoDa='';   // ditoGiu: c'è un dito appoggiato adesso · ditoQui: in questa visita al reel c'è stato un dito
+  // Quando gli scorrimenti scrivono cifre. Sempre, tranne in due casi in cui passare dai reel dei numeri vuol dire solo
+  // «sto scorrendo» (o contando): mentre lampeggia un numero dato dal PANNELLO, e quando un numero è già partito e ai
+  // reel dei numeri ci arrivo andando avanti. Per rifare un numero già partito ci si TORNA indietro (rifaccio).
+  // I tocchi valgono sempre.
+  var rifaccio=false;
+  function kpScrivo(i, sl){ return kpVivo(i, sl) && !(armed && armatoDa==='pannello') && (!actT0 || rifaccio); }
+  function nonLetta(pos){
+    ignota[pos]=true; nota((pos===0 ? 'decine' : 'unità')+' NON lette');
+    if (armed && armatoDa==='reel'){ armed=false; hideDot(); nota('numero annullato'); }
+    blip(2); lampo(pos===0 ? TX.pNoDec : TX.pNoUni);
+  }
   _kpGiu = function(x, y){
+    ditoQui=true; ditoGiu=true;
+    var f=$('feed-container'), idx=kpQui(f), cur=$('slides').children[idx];
+    kpChiudi(idx);                                        // lo scorrimento di prima ha già lasciato il suo reel: la sua cifra vale adesso
     kpCand=null;
-    var idx=feed.getIdx(), cur=$('slides').children[idx], f=$('feed-container');
-    if (!cur || Math.abs(f.scrollTop-cur.offsetTop)>4) return;            // il feed si sta ancora muovendo: non è una partenza pulita
-    if (!kpVivo(idx, cur) || toccati[idx]) return;
-    var pos=+cur.dataset.kp, kc=KP[pos], d=null; if (!kc) return;
-    if (kc.kind!=='video') d = cur._pad ? cur._pad.tap(x, y) : null;
-    else d = kpDigitAt(x, y, f.getBoundingClientRect(), kc);
-    if (d!==null) kpCand={ idx:idx, pos:pos, d:d };
+    if (!cur || (kpPrima && kpPrima.idx===idx)) return;   // (con due scorrimenti già in fila da qui, un altro dito non aggiunge niente)
+    var rc=f.getBoundingClientRect(), qui=idx, sl=cur;
+    // C'è già uno scorrimento partito da una cifra di QUESTO reel. Se è stato un colpetto deciso, da qui al reel dopo
+    // ci si va comunque (se il telefono riporta indietro il reel lo mando avanti io): il dito che arriva adesso è già
+    // quello del REEL DOPO, appoggiato in anticipo, e la sua cifra è quella che sta in quel punto sul reel dopo.
+    // Se invece il reel se ne sta solo andando, vale lo scorrimento di prima e questo dito non scrive niente.
+    if (kpScorri && kpScorri.idx===idx){
+      if (kpScorri.forte){ qui=idx+1; sl=$('slides').children[qui]; }
+      else if (kpFuori(f, cur) > rc.height*KP_VA) return;
+    }
+    if (!sl || !kpScrivo(qui, sl) || (visita===qui && toccati[qui])) return;
+    // Non pretendo il reel immobile: a fermarsi del tutto ci mette più di mezzo secondo, e chi scorre svelto appoggia
+    // il dito prima. Basta che questo sia il reel che ho davanti (anche se sta ancora arrivando). La cifra è quella
+    // che sta in quel PUNTO DELLO SCHERMO a reel fermo: chi va svelto mette il dito dove la cifra sta per arrivare.
+    var off=kpFuori(f, sl);
+    if (qui===idx && Math.abs(off) > rc.height*KP_ARRIVA) return;          // a metà strada fra due reel: non si può dire
+    var pos=+sl.dataset.kp, kc=KP[pos], d=null; if (!kc) return;
+    if (kc.kind!=='video') d = sl._pad ? sl._pad.tap(x, y-off) : null;     // (la griglia si misura sul disegno, che è spostato: lo riporto al suo posto)
+    else d = kpDigitAt(x, y, rc, kc);
+    if (d===null) return;
+    kpCand={ idx:qui, pos:pos, d:d, t:Date.now() };
+    if (armed) resetIdle();                                                // un dito su una cifra non è «fermo»: il conto dei secondi riparte
   };
-  _kpVia = function(dx, dy, fine){                       // dy < 0: il dito sale = vado al reel dopo
-    if (kpCand && kpScorri!==kpCand && dy<-24 && Math.abs(dy)>Math.abs(dx)){ kpScorri=kpCand; kpScorri.t=Date.now(); }
-    else if (kpCand && kpScorri===kpCand && dy>-10) kpScorri=null;          // il dito è tornato giù: ripensamento
+  _kpVia = function(dx, dy, fine, annullato){            // dy < 0: il dito sale = vado al reel dopo
+    if (kpCand && kpScorri!==kpCand && dy<-24 && Math.abs(dy)>Math.abs(dx)){
+      if (kpScorri && kpScorri.idx<kpCand.idx) kpPrima=kpScorri;            // quello di prima resta in sospeso finché il feed non lascia il suo reel
+      kpScorri=kpCand; kpScorri.t=Date.now();
+    }
+    else if (kpCand && kpScorri===kpCand && dy>-10){ kpScorri=kpPrima; kpPrima=null; }   // il dito è tornato giù: ripensamento (resta quello di prima, se c'era)
     if (!fine) return;
+    ditoGiu=false;
+    // Tocco «annullato» dal telefono (certi lo fanno appena parte lo scorrimento, e del dito non dicono più niente):
+    // la cifra resta in sospeso, e vale se il feed passa davvero al reel dopo.
+    if (annullato && kpCand && kpScorri!==kpCand && dy<10){
+      if (kpScorri && kpScorri.idx<kpCand.idx) kpPrima=kpScorri;
+      kpScorri=kpCand; kpScorri.t=Date.now();
+    }
     var sc = (kpCand && kpScorri===kpCand) ? kpScorri : null; kpCand=null;
-    // Dito staccato dopo essere salito di un bel po'. Se è stato un colpetto corto il telefono riporterebbe indietro
-    // il reel (succede partendo dalla prima fila in alto, dove il dito ha poca strada): allora al reel dopo ci vado
-    // io. Così, sui reel dei numeri, uno scorrimento verso l'alto partito da una cifra porta SEMPRE al reel dopo.
+    // Dito staccato dopo essere salito di un bel po': colpetto deciso, da qui al reel dopo ci si va comunque. Se il
+    // telefono riporta indietro il reel (colpetto corto partito dalla prima fila in alto, dito che si ferma prima di
+    // staccarsi, colpetto dato mentre il reel stava ancora arrivando) al reel dopo ci vado io. Così, sui reel dei
+    // numeri, uno scorrimento verso l'alto partito da una cifra porta SEMPRE al reel dopo.
     if (sc && dy<-40){
+      sc.forte=true;
       var spingi = function(){
-        if (kpScorri!==sc) return;                       // già arrivato (cifra presa), oppure è cominciato un gesto nuovo
+        if (kpScorri!==sc && kpPrima!==sc) return;       // già arrivato (cifra presa), oppure lasciato perdere
         var f=$('feed-container'), cur=$('slides').children[sc.idx], nx=$('slides').children[sc.idx+1];
         if (!cur || !nx || f.scrollTop > cur.offsetTop + cur.offsetHeight*.5) return;   // sta già andando avanti da solo
-        sc.t=Date.now(); nota('colpetto corto: al reel dopo ci vado io');
-        try { f.scrollTo({ top:nx.offsetTop, behavior:'smooth' }); } catch(e){ f.scrollTop=nx.offsetTop; }
+        sc.t=Date.now(); nota('al reel dopo ci vado io');
+        var top=nx.offsetTop, quando=Date.now();
+        try { f.scrollTo({ top:top, behavior:'smooth' }); } catch(e){ f.scrollTop=top; }
+        // Arrivato, «fisso» il reel con uno scorrimento secco sullo stesso punto. Senza, certi browser restano
+        // agganciati al reel di prima (quello a cui il dito aveva fatto tornare il feed) e, appena la fila dei reel
+        // cambia perché il numero parte, riportano il feed indietro di un reel. Se nel frattempo un dito ha toccato
+        // il feed lascio stare: ci pensa lo scorrimento del dito, e non devo fermarglielo.
+        var fissa=function(k){ return function(){
+          if (ditoGiu || _ditoT > quando) return;
+          var manca=Math.abs(f.scrollTop-top);
+          if (manca<2) f.scrollTop=top;
+          else if (k<2 && manca<f.clientHeight) setTimeout(fissa(k+1), 350);
+        }; };
+        setTimeout(fissa(0), 650);
       };
-      setTimeout(spingi, 420); setTimeout(spingi, 1050);  // due volte: certi telefoni, finché il reel sta tornando indietro, non ascoltano
+      // Non prima di 0,4 s: il reel deve aver finito di tornare indietro (a mandarlo avanti mentre sta ancora tornando,
+      // certi browser restano «agganciati» al reel di prima). Due volte, perché certi telefoni la prima non ascoltano.
+      setTimeout(spingi, 420); setTimeout(spingi, 1050);
     }
   };
 
@@ -2221,7 +2327,7 @@ function initMagoFeed(code){
     })(n);
   }
   $('activate-btn').disabled=true;
-  $('activate-btn').onclick=function(){ if(!selectedNum)return; if (actT0) nuovaCorsa(); kpTens=null; kpUnits=null; armed=true; closePanel(); resetIdle(); nota('numero '+selectedNum+' preso dal pannello'); };
+  $('activate-btn').onclick=function(){ if(!selectedNum)return; if (actT0) nuovaCorsa(); kpTens=null; kpUnits=null; ignota=[false,false]; armed=true; armatoDa='pannello'; closePanel(); resetIdle(); nota('numero '+selectedNum+' preso dal pannello'); };
   $('prova-panel').onclick=function(){ provaSet(!_prova); provaAgg(); diag(); }; provaBtn();
 
   // Stato scritto in chiaro nel pannello: collegamento, spettatore, numero, audio. Serve a capire al volo cosa sta succedendo.
@@ -2234,7 +2340,7 @@ function initMagoFeed(code){
     if (armed) n = selectedNum + ' · ' + TX.dParte.replace('{s}', Math.max(0, Math.ceil((idleEnd-Date.now())/1000)));
     else if (actT0 && !confirmed) n = actN + ' · ' + TX.dInviato;
     else if (actT0) n = actN + ' · ' + TX.dRicevuto;
-    else n = (kpTens!==null ? TX.dDecine + kpTens : TX.dNessuno);
+    else n = (ignota[0] || ignota[1]) ? TX.dIgnota : (kpTens!==null ? TX.dDecine + kpTens : TX.dNessuno);
     r.push(TX.dNum + n);
     if (actT0 && coincIdx!==null){
       var manca = coincIdx - feed.getIdx();
