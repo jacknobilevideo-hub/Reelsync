@@ -286,6 +286,21 @@
   }
   .panel-conn { display:flex; align-items:center; gap:8px; justify-content:center; margin-bottom:18px; color:var(--muted); font-size:13px; }
   .panel-sub { color:var(--muted); font-size:12.5px; text-align:center; margin-bottom:12px; }
+  /* Modalità prova: la scritta grande sul feed del mago e il suo interruttore */
+  #prova { position:absolute; left:10px; right:10px; top:calc(env(safe-area-inset-top, 0px) + 92px); z-index:16; pointer-events:none; display:none;
+    background:rgba(8,8,12,.82); color:#fff; border-radius:12px; padding:9px 12px 10px; font-size:16px; line-height:1.28; font-weight:700;
+    border-left:6px solid #8a8a94; box-shadow:0 2px 14px rgba(0,0,0,.45); }
+  #prova.on { display:block; }
+  #prova.giallo { border-left-color:#ffd60a; } #prova.rosso { border-left-color:#ff3355; } #prova.verde { border-left-color:#2fd16b; }
+  #prova small { display:block; margin-top:4px; font-size:11.5px; line-height:1.35; font-weight:500; color:rgba(255,255,255,.72); }
+  .prova-btn { display:block; margin:16px auto 0; background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.2); color:rgba(255,255,255,.75);
+    font:inherit; font-size:13px; font-weight:600; padding:9px 16px; border-radius:999px; }
+  .prova-btn.on { background:rgba(255,214,10,.14); border-color:#ffd60a; color:#ffd60a; }
+  .prova-nota { margin:7px auto 0; max-width:290px; color:rgba(255,255,255,.42); font-size:11.5px; line-height:1.45; text-align:center; }
+  #control-panel .prova-btn { margin:0 auto 14px; }
+  /* telefoni piccoli: la schermata del codice deve starci tutta */
+  @media (max-width:350px){ .code-inner { padding-left:16px; padding-right:16px; } }
+  @media (max-height:620px){ .prova-nota { display:none; } .code-inner .prova-btn { margin-top:10px; } .code-big { margin-bottom:20px; } }
   .panel-diag { white-space:pre-line; font-size:12.5px; line-height:1.55; color:rgba(255,255,255,.86); background:rgba(255,255,255,.06);
     border-radius:10px; padding:10px 12px; margin:0 0 14px; }
   #num-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:18px; }
@@ -381,7 +396,9 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · SPIA25</div>
+      <button id="prova-btn" class="prova-btn"></button>
+      <div class="prova-nota" data-t="provaNota">In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.</div>
+      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · PROVA26</div>
     </div>
   </div>
 
@@ -427,6 +444,7 @@
 
     <div id="yt-progress"><div id="yt-progress-fill"><div id="yt-knob"></div></div></div>
     <div id="pause-icon"><svg viewBox="0 0 24 24" width="40" height="40" fill="#fff"><path d="M8 5v14l11-7z"/></svg></div>
+    <div id="prova"><span id="prova-t"></span><small id="prova-s"></small></div>
     <div id="unmute"><svg viewBox="0 0 24 24" fill="#0f0f0f"><path d="M16.5 12A4.5 4.5 0 0 0 14 7.97v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51A8.8 8.8 0 0 0 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3 3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06a8.99 8.99 0 0 0 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4 9.91 6.09 12 8.18V4z"/></svg><span id="unmute-t">Tocca per riattivare l’audio</span></div>
     <div id="heart-burst"><svg viewBox="0 0 24 24" width="100" height="100"><path fill="#fff" d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg></div>
 
@@ -444,6 +462,7 @@
       <div class="panel-code-row" id="panel-code-display"></div>
       <div class="panel-conn"><span class="conn-dot" id="panel-dot"></span><span id="panel-status">In attesa…</span></div>
       <div class="panel-diag" id="panel-diag"></div>
+      <button id="prova-panel" class="prova-btn"></button>
       <div class="panel-sub" data-t="panelSub">Seleziona il numero pensato dallo spettatore, poi premi Attiva e torna a scorrere.</div>
       <div id="num-grid"></div>
       <button id="activate-btn" data-t="activate" disabled>Attiva coincidenza</button>
@@ -708,12 +727,29 @@ var CONFIG = {
   keypadMask:   true,
   // Sui reel video e gatti il tocco mette anche in pausa, come farebbe
   // su Shorts: chi guarda vede una pausa, non un tocco strano.
-  keypadPause:  true
+  keypadPause:  true,
+  // Modalità prova accesa per chi apre l'app la prima volta: sul feed del mago compare scritto in grande cosa sta
+  // succedendo. Finché l'app è in prova resta true; PRIMA DI VENDERLA va messa false (ognuno la accende se vuole).
+  prova:        true
 };
 
 // Costanti derivate (per comodità interna — non modificare).
 var GITHUB_URL  = CONFIG.github;
 var _kpTap = null;   // gancio del tastierino a tocco: lo imposta solo il feed del mago
+// Modalità prova (solo sul telefono del mago, ricordata su quel telefono).
+var _prova = (function(){ var d = CONFIG.prova!==false; try { var v=localStorage.getItem('ur_prova'); return v===null ? d : v==='1'; } catch(e){ return d; } })();
+var _nota = null;    // diario della prova: lo imposta il feed del mago
+function provaBtn(){
+  ['prova-btn','prova-panel'].forEach(function(id){ var b=$(id); if (!b) return; b.textContent = TX.provaBtn + (_prova ? TX.provaOn : TX.provaOff); b.classList.toggle('on', _prova); });
+}
+function provaSet(on){ _prova=!!on; try { localStorage.setItem('ur_prova', _prova ? '1' : '0'); } catch(e){} provaBtn(); }
+function dispositivo(){
+  var u=navigator.userAgent||'', ios=/OS (\d+)[_.](\d+)/.exec(u), and=/Android (\d+)/.exec(u);
+  var d = /iPhone|iPad|iPod/.test(u) ? 'iPhone' + (ios ? ' iOS '+ios[1]+'.'+ios[2] : '') : /Android/.test(u) ? 'Android' + (and ? ' '+and[1] : '') : 'computer';
+  var b = /CriOS|Chrome/.test(u) ? 'Chrome' : /FxiOS|Firefox/.test(u) ? 'Firefox' : /Safari/.test(u) ? 'Safari' : 'altro';
+  var pieno=false; try { pieno = !!navigator.standalone || !!document.fullscreenElement || matchMedia('(display-mode: standalone)').matches; } catch(e){}
+  return d+' '+b+(pieno ? ' a tutto schermo' : '');
+}
 
 /* ───────── LINGUA ─────────
    Italiano sui telefoni in italiano, inglese su tutti gli altri: il telefono di
@@ -726,6 +762,15 @@ var TX = IT ? {
   nolink:'Collegamento assente: prova con i dati mobili',
   copyBtn:'Copia link spettatore', copied:'Link copiato ✓', notCopied:'Non copiato: tieni premuto sul link qui sopra',
   codeErr:'Da 3 a 10 lettere o numeri, senza spazi.', err:'Errore: ', unmute:'Tocca per riattivare l’audio',
+  provaBtn:'Modalità prova: ', provaOn:'ACCESA', provaOff:'spenta',
+  provaNota:'In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.',
+  pNiente:'Nessun numero', pGuida:'cupcake (reel 5) = decine · gatti (reel 6) = unità · da 1 a 9 bastano i gatti',
+  pDecine:'Decine: {d} · ora tocca un gatto (reel 6) per le unità', pPreso:'Numero {n} preso · resta fermo: {s} s',
+  pPartito:'{n} partito · lo spettatore NON risponde', pSettato:'{n} SETTATO ✓ · questo reel è l’1', pConta:'Sei al {k} di {n}',
+  pEcco:'{n} di {n} · questo è il reel UGUALE', pDiverso:'Questo è il reel diverso (apposta)', pPoi:'Da qui in poi tutti uguali',
+  pIndietro:'{n} settato · il conto parte dal reel {r}', pLui:'spettatore al {k} di {n}', pSpettSi:'spettatore collegato ✓', pSpettNo:'spettatore NON collegato',
+  pReel:'reel ', pProva:'MODALITÀ PROVA', pZero:'Lo 0 da solo non è un numero', pNonVivo:'Numero appena partito da questo reel: qui il tocco è solo una pausa',
+  dDiario:'Ultimi fatti:',
   dLink:'Collegamento: ', dOk:'attivo', dNo:'ASSENTE (prova con i dati mobili)', dSpett:'Spettatore: ', dSi:'collegato', dAperta:'pagina aperta da ',
   dNoSpett:'NON collegato', dNum:'Numero: ', dNessuno:'nessuno', dDecine:'decine ', dParte:'parte fra {s} s se resti fermo su un reel',
   dInviato:'partito, aspetto lo spettatore…', dRicevuto:'ricevuto dallo spettatore ✓', dCoinc:'Coincidenza: al tuo reel n. ', dMancano:' (te ne mancano {k})', dPassata:' (passata)', dAlSuo:', al suo reel n. ', dAudio:'Audio: ', dAcceso:'acceso', dSpento:'spento',
@@ -738,6 +783,15 @@ var TX = IT ? {
   nolink:'No connection: try mobile data',
   copyBtn:'Copy spectator link', copied:'Link copied ✓', notCopied:'Not copied: press and hold the link above',
   codeErr:'3 to 10 letters or numbers, no spaces.', err:'Error: ', unmute:'Tap to unmute',
+  provaBtn:'Rehearsal mode: ', provaOn:'ON', provaOff:'off',
+  provaNota:'In rehearsal mode the feed shows, in large type, what is happening. Turn it off before you perform.',
+  pNiente:'No number', pGuida:'cupcakes (reel 5) = tens · cats (reel 6) = units · for 1 to 9 the cats are enough',
+  pDecine:'Tens: {d} · now tap a cat (reel 6) for the units', pPreso:'Number {n} taken · stay still: {s} s',
+  pPartito:'{n} sent · the spectator is NOT answering', pSettato:'{n} SET ✓ · this reel is number 1', pConta:'You are at {k} of {n}',
+  pEcco:'{n} of {n} · this is the MATCHING reel', pDiverso:'This is the different reel (on purpose)', pPoi:'From here on they all match',
+  pIndietro:'{n} set · the count starts at reel {r}', pLui:'spectator at {k} of {n}', pSpettSi:'spectator connected ✓', pSpettNo:'spectator NOT connected',
+  pReel:'reel ', pProva:'REHEARSAL MODE', pZero:'0 alone is not a number', pNonVivo:'The number has just started from this reel: here a tap is only a pause',
+  dDiario:'Latest events:',
   dLink:'Connection: ', dOk:'up', dNo:'DOWN (try mobile data)', dSpett:'Spectator: ', dSi:'connected', dAperta:'page open for ',
   dNoSpett:'NOT connected', dNum:'Number: ', dNessuno:'none', dDecine:'tens ', dParte:'fires in {s} s if you stay on one reel',
   dInviato:'sent, waiting for the spectator…', dRicevuto:'received by the spectator ✓', dCoinc:'Match: at your reel no. ', dMancano:' ({k} to go)', dPassata:' (passed)', dAlSuo:', at their reel no. ', dAudio:'Sound: ', dAcceso:'on', dSpento:'off',
@@ -1647,6 +1701,7 @@ function bindFeedTaps(){
   var c = $('feed-container');
   function handleTap(target, x, y){
     if (isOverlayTarget(target)) return;
+    if (_nota) _nota('tocco a '+Math.round(x)+','+Math.round(y));
     // Sui reel del tastierino conta solo il riquadro segreto: il resto è gioco.
     var kp = $('view-feed').classList.contains('kp');
     var hot = hotspotAt(x, y, kp ? 'disc-btn' : null);
@@ -1876,6 +1931,7 @@ function showCodeScreen(code){
     salvaCodice(c); try { inp.blur(); } catch(e){}
     chiudi(); showCodeScreen(c);
   };
+  $('prova-btn').onclick = function(){ provaSet(!_prova); }; provaBtn();
   var sub = createChannel(topic), t0=Date.now();
   sub.start(function(msg){ if (msg.type==='join'){ rispondi(sub, msg); if (accetta(msg)) markJoined(); } },
             function(){ sub.send({ type:'chi' }); });    // «chi c'è?»: lo spettatore già dentro risponde subito
@@ -1917,10 +1973,47 @@ function initMagoFeed(code){
   }
   spy('off');
 
+  // ── Modalità prova: una scritta grande dice cosa sta succedendo; gli stessi fatti vanno in un diario (si legge nel
+  //    pannello) e sul canale, così si può capire da fuori che cosa ha fatto davvero questo telefono. ──
+  var diario=[], spettK=null, lampoFino=0, lampoTxt='', notaReel=-1;
+  function nota(txt){
+    diario.push([Date.now(), txt]); if (diario.length>40) diario.shift();
+    if (_prova && sub) sub.send({ type:'diario', txt:txt });
+  }
+  _nota = nota;
+  function lampo(txt){ lampoTxt=txt; lampoFino=Date.now()+2800; provaAgg(); }
+  function provaAgg(){
+    var b=$('prova'); if (!b) return;
+    if (!_prova){ b.className=''; return; }
+    var i=feed.getIdx(), col='', t, s=[], lui=false;
+    if (Date.now()<lampoFino){ t=lampoTxt; col='rosso'; }
+    else if (armed){ t=TX.pPreso.replace('{n}', selectedNum).replace('{s}', Math.max(0, Math.ceil((idleEnd-Date.now())/1000))); col='giallo'; }
+    else if (kpTens!==null){ t=TX.pDecine.replace('{d}', kpTens); col='giallo'; }
+    else if (actT0 && coincIdx!==null){
+      var k = i-(coincIdx-actN+1)+1;                      // a che numero del conto sono
+      if (!confirmed){ t=TX.pPartito.replace('{n}', actN); col='rosso'; }
+      else {
+        col='verde';
+        t = k<1 ? TX.pIndietro.replace('{n}', actN).replace('{r}', coincIdx-actN+2)
+          : k===actN ? TX.pEcco.replace(/\{n\}/g, actN)
+          : k===1 ? TX.pSettato.replace('{n}', actN)
+          : k<actN ? TX.pConta.replace('{k}', k).replace('{n}', actN)
+          : k===actN+1 ? TX.pDiverso : TX.pPoi;
+        if (spettK!==null){ s.push(TX.pLui.replace('{k}', spettK).replace('{n}', actN)); lui=true; }
+      }
+    }
+    else { t=TX.pNiente; s.push(TX.pGuida); }
+    if (!lui) s.push(spettVivo() ? TX.pSpettSi : TX.pSpettNo);
+    s.push(TX.pReel+(i+1)); s.push(TX.pProva);
+    b.className='on '+col; $('prova-t').textContent=t; $('prova-s').textContent=s.join(' · ');
+  }
+  setInterval(provaAgg, 300);
+
   var feed = mountFeed(videos, function(i){
     if (armed) resetIdle();
     if (coincIdx!==null && i>=coincIdx && !flashed){ flashed=true; hideDot(); }
     if (!kpOn && i!==spentIdx) kpOn=true;                 // ho cambiato reel: il numero si può rifare
+    if (i!==notaReel){ notaReel=i; lampoFino=0; nota('reel '+(i+1)+(kpVivo(i, $('slides').children[i]) ? ' (numeri)' : '')); }
     // Sui reel del tastierino la colonna delle icone lascia passare i tocchi
     // (sui telefoni stretti gli oggetti della terza colonna le finiscono sotto).
     var onKp = kpVivo(i, $('slides').children[i]);
@@ -1960,6 +2053,7 @@ function initMagoFeed(code){
     // reel "diverso": il reel del mago che sarebbe venuto comunque a quel punto (mai uguale a quello dello spettatore)
     feed.patch(fromIdx, selectedNum, condivisiDi(code, run), tutti[(coincIdx+1) % tutti.length], mFill, tutti);
     segnaCoinc();
+    nota('partito il '+selectedNum+' dal reel '+(fromIdx+1));
     actT0 = Date.now(); actN = selectedNum; sendActivate();
   }
   // L'attivazione viene ripetuta finché il telefono dello spettatore non risponde
@@ -1982,13 +2076,13 @@ function initMagoFeed(code){
   // con una corsa nuova. Lo spettatore la riconosce dal numero di serie e riparte anche lui.
   function nuovaCorsa(){
     clearTimeout(actT); clearTimeout(idleTimer);
-    run=corsa(); actT0=0; actN=0; tries=0; confirmed=false; confBy=null; coincIdx=null; flashed=false; spettDa=null;
+    run=corsa(); actT0=0; actN=0; tries=0; confirmed=false; confBy=null; coincIdx=null; flashed=false; spettDa=null; spettK=null;
   }
   function sendActivate(){
     if (confirmed) return;
     tries++;
     clearTimeout(actT);
-    sub.send({ type:'activate', n:actN, run:run, late:Date.now()-actT0, ts:Date.now() });
+    sub.send({ type:'activate', n:actN, run:run, late:Date.now()-actT0, ts:Date.now(), prova:_prova ? 1 : 0 });
     if (tries<60) actT = setTimeout(sendActivate, tries<8 ? 1500 : 5000);
   }
 
@@ -2035,10 +2129,11 @@ function initMagoFeed(code){
     var n = (kpTens||0)*10 + kpUnits;
     if (n < 1 || n > CONFIG.keypadMax){                  // numero non valido
       if (armed){ armed=false; hideDot(); }
-      blip(2); return;
+      blip(2); nota('numero non valido ('+n+')'); lampo(TX.pZero); return;
     }
     if (actT0) nuovaCorsa();                             // numero rifatto dopo una coincidenza già partita
     selectedNum = n;                                     // come dal pannello
+    nota('numero '+n+' preso');
     var bs = document.querySelectorAll('.num-btn');
     for (var k=0;k<bs.length;k++) bs[k].classList.toggle('sel', parseInt(bs[k].textContent,10)===n);
     $('activate-btn').disabled = false;
@@ -2047,7 +2142,10 @@ function initMagoFeed(code){
   }
   _kpTap = function(x, y){
     var idx = feed.getIdx(), cur = $('slides').children[idx];
-    if (!kpVivo(idx, cur)) return false;                 // non è un reel dei numeri, o lì adesso il tocco è un tocco normale
+    if (!kpVivo(idx, cur)){                               // non è un reel dei numeri, o lì adesso il tocco è un tocco normale
+      if (cur && cur.dataset.kp!==undefined && !kpOn){ nota('tocco normale: numero appena partito da questo reel'); lampo(TX.pNonVivo); }
+      return false;
+    }
     var pos = +cur.dataset.kp, kc = KP[pos], d = null;
     if (!kc) return false;
     if (kc.kind!=='video'){
@@ -2058,8 +2156,9 @@ function initMagoFeed(code){
     }
     if (d===null) return true;                           // zona morta: né cifra né pausa
     if (pos===0) kpTens=d; else kpUnits=d;
+    nota((pos===0 ? 'decine ' : 'unità ')+d); lampoFino=0;
     kpSync();
-    kpShowMask();
+    kpShowMask(); provaAgg();
     // il tocco fa anche la cosa normale: pausa (e ripresa al ritocco)
     if (CONFIG.keypadPause) togglePause();
     return true;
@@ -2083,7 +2182,8 @@ function initMagoFeed(code){
     })(n);
   }
   $('activate-btn').disabled=true;
-  $('activate-btn').onclick=function(){ if(!selectedNum)return; if (actT0) nuovaCorsa(); kpTens=null; kpUnits=null; armed=true; closePanel(); resetIdle(); };
+  $('activate-btn').onclick=function(){ if(!selectedNum)return; if (actT0) nuovaCorsa(); kpTens=null; kpUnits=null; armed=true; closePanel(); resetIdle(); nota('numero '+selectedNum+' preso dal pannello'); };
+  $('prova-panel').onclick=function(){ provaSet(!_prova); provaAgg(); diag(); }; provaBtn();
 
   // Stato scritto in chiaro nel pannello: collegamento, spettatore, numero, audio. Serve a capire al volo cosa sta succedendo.
   function quanto(ms){ var m=Math.floor(ms/60000); return m<1 ? TX.dPoco : m<90 ? m+TX.dMin : Math.round(m/60)+TX.dOre; }
@@ -2106,6 +2206,10 @@ function initMagoFeed(code){
     var bt=$('build-tag');
     r.push(TX.dAudio + (_audio.acceso ? TX.dAcceso : TX.dSpento) + (bt ? ' · ' + bt.textContent : ''));
     r.push(TX.dSpia);
+    if (_prova && diario.length){
+      r.push(TX.dDiario);
+      diario.slice(-9).forEach(function(x){ r.push('  −'+Math.round((Date.now()-x[0])/1000)+' s  '+x[1]); });
+    }
     el.textContent = r.join('\n');
   }
   setInterval(function(){ if ($('control-panel').classList.contains('open')) diag(); }, 1000);
@@ -2120,9 +2224,11 @@ function initMagoFeed(code){
 
   var sub = createChannel(topic);
   sub.start(function(msg){
+    if (msg.type==='pos' && msg.run===run && msg.id===_spett) spettK = msg.k;   // modalità prova: a che numero è lo spettatore
     if (msg.type==='join'){
       rispondi(sub, msg);
       if (accetta(msg)){
+        if (!_spettJoined) nota('spettatore collegato');
         markJoined();
         if (actT0){
           // Nessuno ha ancora risposto a questa coincidenza: era rimasto indietro, gliela rimando subito.
@@ -2139,16 +2245,25 @@ function initMagoFeed(code){
     }
     if (msg.type==='armed' && msg.run===run && (!confirmed || confBy!==msg.id) && accetta(msg)){
       confirmed=true; confBy=msg.id; clearTimeout(actT);
-      spettDa = msg.da!==undefined ? msg.da : null;
+      spettDa = msg.da!==undefined ? msg.da : null; spettK = null;
       if (!flashed) spy('ready');
+      nota('ricevuto dallo spettatore'+(spettDa!==null ? ' (conta dal suo reel '+(spettDa+1)+')' : ''));
     }
   }, function(){
     sub.send({ type:'chi' });
     if (actT0 && !confirmed) sendActivate();
+    if (_prova) sub.send({ type:'diario', txt:avvio });
   });
   // Ogni 20 secondi chiedo «chi c'è?»: così so se lo spettatore è ancora lì (schermo spento, pagina chiusa…).
   setInterval(function(){ sub.send({ type:'chi' }); }, 20000);
-  setInterval(presenza, 3000);
+  setInterval(function(){ var prima=_spettJoined; presenza(); if (prima && !_spettJoined) nota('spettatore sparito'); }, 3000);
+  // Prima riga del diario: che versione è, che telefono, quanto è grande lo schermo e dove sta la spia.
+  var avvio = (function(){
+    var r=ic.getBoundingClientRect(), bt=$('build-tag'), cs=getComputedStyle(ic);
+    return 'avvio · '+(bt ? bt.textContent : '?')+' · '+dispositivo()+' · schermo '+window.innerWidth+'x'+window.innerHeight+' @'+(window.devicePixelRatio||1)+
+           ' · spia a '+Math.round(r.left)+','+Math.round(r.top)+' '+Math.round(r.width)+'x'+Math.round(r.height)+' '+cs.display+'/'+cs.visibility+'/'+cs.opacity;
+  })();
+  nota(avvio); provaAgg();
   // Se il telefono va in background e torna, riapro subito il collegamento.
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
 }
@@ -2172,7 +2287,7 @@ function initSpettFeed(code){
   var hist   = [];                                       // su che reel ero, e da quando
   var ready  = !old;
   function save(){ if (ready) memSave('spett', { code:code, id:myId, nato:nato, act:act, idx:feed.getIdx() }); }
-  var feed = mountFeed(videos, function(i){ if (!ready) return; hist.push({ t:Date.now(), i:i }); save(); });
+  var feed = mountFeed(videos, function(i){ if (!ready) return; hist.push({ t:Date.now(), i:i }); save(); pos(); });
   function apply(){ feed.patch(act.from, act.n, condivisiDi(code, act.run), miei[(act.from+act.n) % miei.length], sFill, miei); }
   if (old){
     if (act) apply();
@@ -2202,17 +2317,19 @@ function initSpettFeed(code){
       if (g>=0 && g<giro){ giro=g; scarto=msg.ts-msg.re-g/2; }
     }
     if (msg.type==='activate'){
-      if (act && act.run===msg.run){ confirm(); return; }
+      if (act && act.run===msg.run){ act.prova = msg.prova ? 1 : 0; confirm(); pos(); return; }
       if (vecchi[msg.run]) return;                       // messaggio in ritardo di una performance già superata
       if (act) vecchi[act.run]=1;                        // nuova performance sullo stesso telefono: si riparte da qui
       var lag = scarto===null ? 0 : Date.now()-(msg.ts-scarto); if (lag<2500) lag=0;
       var cur  = feed.getIdx(), from = idxAt(Date.now() - (msg.late||0) - lag);
       if (msg.n>1 && from+msg.n-1 <= cur) from = cur;    // troppo tardi per quel punto: conto da qui
-      act = { from:from, n:msg.n, run:msg.run };
-      apply(); save(); confirm();
+      act = { from:from, n:msg.n, run:msg.run, prova:msg.prova ? 1 : 0 };
+      apply(); save(); confirm(); pos();
     }
   }, join);
   function confirm(){ sub.send({ type:'armed', id:myId, run:act.run, eta:Date.now()-nato, da:act.from }); }
+  // Solo se il mago è in modalità prova: gli dico a che numero del conto sono. Sul mio schermo non cambia niente.
+  function pos(){ if (sub && act && act.prova) sub.send({ type:'pos', id:myId, run:act.run, k:feed.getIdx()-act.from+1 }); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
 }
 
@@ -2332,7 +2449,7 @@ function initApp(){
 // un riquadro rosso in alto (tocca per chiudere). In uso normale non appare mai.
 function reportErr(e, where){
   // Durante la performance non deve comparire MAI: davanti al pubblico sarebbe un disastro.
-  if (_inShow){ try { console.error(e, where); } catch(_){} return; }
+  if (_inShow){ try { console.error(e, where); if (_nota) _nota('ERRORE: '+(e && e.message ? e.message : String(e))+(where ? ' @ '+where : '')); } catch(_){} return; }
   try {
     var msg = (e && e.message ? e.message : String(e)) + (where ? ' @ '+where : '');
     var box = document.getElementById('err-box');
@@ -2347,6 +2464,7 @@ function reportErr(e, where){
   } catch(_){}
 }
 window.addEventListener('error', function(ev){ reportErr(ev.error || ev.message, 'riga '+ev.lineno); });
+window.addEventListener('unhandledrejection', function(ev){ try { var r=ev.reason; if (_nota && r && r.name!=='AbortError' && r.name!=='NotAllowedError') _nota('ERRORE (promessa): '+(r.message||r)); } catch(_){} });
 
 // lo script è in fondo al body → il DOM sopra è già pronto
 try { initApp(); } catch(e){ reportErr(e, 'avvio'); }
