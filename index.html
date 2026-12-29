@@ -286,6 +286,8 @@
   }
   .panel-conn { display:flex; align-items:center; gap:8px; justify-content:center; margin-bottom:18px; color:var(--muted); font-size:13px; }
   .panel-sub { color:var(--muted); font-size:12.5px; text-align:center; margin-bottom:12px; }
+  .panel-diag { white-space:pre-line; font-size:12.5px; line-height:1.55; color:rgba(255,255,255,.86); background:rgba(255,255,255,.06);
+    border-radius:10px; padding:10px 12px; margin:0 0 14px; }
   #num-grid { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-bottom:18px; }
   .num-btn {
     aspect-ratio:1; border-radius:11px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12);
@@ -379,7 +381,7 @@
         <span class="conn-dot" id="code-dot"></span>
         <span id="code-status">In attesa dello spettatore…</span>
       </div>
-      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;">build · AUDIO24</div>
+      <div style="margin-top:22px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · SPIA25</div>
     </div>
   </div>
 
@@ -393,7 +395,7 @@
     </div>
     <div id="top-icons">
       <svg class="top-ic" viewBox="0 0 24 24" fill="#fff"><path d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0A4.5 4.5 0 1 1 14 9.5 4.5 4.5 0 0 1 9.5 14z"/></svg>
-      <svg class="top-ic" viewBox="0 0 24 24" fill="#fff"><g id="mago-dot"><circle cx="12" cy="5" r="2"/><circle class="centro" cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></g></svg>
+      <svg class="top-ic" id="mago-ic" viewBox="0 0 24 24" fill="#fff"><g id="mago-dot"><circle cx="12" cy="5" r="2"/><circle class="centro" cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></g></svg>
     </div>
 
     <div id="sidebar" class="overlay">
@@ -441,6 +443,7 @@
       </div>
       <div class="panel-code-row" id="panel-code-display"></div>
       <div class="panel-conn"><span class="conn-dot" id="panel-dot"></span><span id="panel-status">In attesa…</span></div>
+      <div class="panel-diag" id="panel-diag"></div>
       <div class="panel-sub" data-t="panelSub">Seleziona il numero pensato dallo spettatore, poi premi Attiva e torna a scorrere.</div>
       <div id="num-grid"></div>
       <button id="activate-btn" data-t="activate" disabled>Attiva coincidenza</button>
@@ -550,16 +553,20 @@
   #new-perf-btn { display:block; margin:14px auto 0; background:none; border:0; color:rgba(255,255,255,.55); font:inherit; font-size:13px; padding:8px 14px; text-decoration:underline; }
   .yt-sub.on { opacity:.7; }
 
-  /* Spia segreta del mago: è il triangolino bianco dentro il logo in alto a
-     sinistra. Normale = niente; lampeggia = armato (conto alla rovescia);
-     attenuato fisso = coincidenza pronta. Nessun elemento aggiunto. */
-  /* armato: i tre puntini lampeggiano tutti insieme · ricevuto: quello al centro diventa rosso */
+  /* Spia segreta del mago: sono i tre puntini in alto a destra, gli stessi che ha lo spettatore. Nessun elemento aggiunto. */
   /* ombra scura dietro le icone in alto: si leggono anche sopra un'immagine chiara */
   .top-ic { filter:drop-shadow(0 0 1.5px rgba(0,0,0,.85)) drop-shadow(0 1px 4px rgba(0,0,0,.55)); }
   .video-slide::after { content:''; position:absolute; left:0; right:0; top:0; height:96px; z-index:1; pointer-events:none;
     background:linear-gradient(to bottom, rgba(0,0,0,.5), rgba(0,0,0,0)); }
-  #mago-dot.spy-blink { animation:spyblink .8s ease-in-out infinite; }
-  #mago-dot.spy-ready .centro { fill:#ff0033; stroke:#ff0033; stroke-width:2px; }
+  /* La spia è l'icona dei tre puntini in alto a destra. Il lampeggio è dato all'icona INTERA (non a un pezzo
+     del disegno): è l'animazione più comune che ci sia, e ogni telefono la fa allo stesso modo. */
+  /* 1 · numero preso, conto alla rovescia: i tre puntini lampeggiano piano */
+  #mago-ic.spy-blink { -webkit-animation:spyblink .8s ease-in-out infinite; animation:spyblink .8s ease-in-out infinite; }
+  /* 2 · partita, aspetto lo spettatore: puntino al centro rosso, lampeggio veloce */
+  #mago-ic.spy-sent { -webkit-animation:spyblink .4s linear infinite; animation:spyblink .4s linear infinite; }
+  /* 3 · ricevuta dallo spettatore, «settato»: puntino al centro rosso, fermo */
+  #mago-ic.spy-sent .centro, #mago-ic.spy-ready .centro { fill:#ff0033; stroke:#ff0033; stroke-width:3.2px; }
+  @-webkit-keyframes spyblink { 0%,100%{opacity:1} 50%{opacity:0} }
   @keyframes spyblink { 0%,100%{opacity:1} 50%{opacity:0} }
 
   /* Barra di avanzamento rossa in fondo al video, come su Shorts */
@@ -669,7 +676,7 @@ var CONFIG = {
   audio: true,
 
   // ── TEMPI (millisecondi) ───────────────────────────────────────────
-  idleActivate: 7000,   // secondi di fermo prima che scatti la coincidenza
+  idleActivate: 6000,   // millisecondi di fermo su un reel prima che scatti la coincidenza
 
   // ── DIMENSIONI FEED ────────────────────────────────────────────────
   feedLungo:  75,       // reel preparati all'apertura (oltre, il feed si allunga da solo)
@@ -718,7 +725,12 @@ var TX = IT ? {
   wait:'In attesa dello spettatore…', wait2:'In attesa…', joined:'Spettatore connesso ✓',
   nolink:'Collegamento assente: prova con i dati mobili',
   copyBtn:'Copia link spettatore', copied:'Link copiato ✓', notCopied:'Non copiato: tieni premuto sul link qui sopra',
-  codeErr:'Da 3 a 10 lettere o numeri, senza spazi.', err:'Errore: ', unmute:'Tocca per riattivare l’audio'
+  codeErr:'Da 3 a 10 lettere o numeri, senza spazi.', err:'Errore: ', unmute:'Tocca per riattivare l’audio',
+  dLink:'Collegamento: ', dOk:'attivo', dNo:'ASSENTE (prova con i dati mobili)', dSpett:'Spettatore: ', dSi:'collegato', dAperta:'pagina aperta da ',
+  dNoSpett:'NON collegato', dNum:'Numero: ', dNessuno:'nessuno', dDecine:'decine ', dParte:'parte fra {s} s se resti fermo su un reel',
+  dInviato:'partito, aspetto lo spettatore…', dRicevuto:'ricevuto dallo spettatore ✓', dCoinc:'Coincidenza: al tuo reel n. ', dMancano:' (te ne mancano {k})', dPassata:' (passata)', dAlSuo:', al suo reel n. ', dAudio:'Audio: ', dAcceso:'acceso', dSpento:'spento',
+  dRifai:'Per cambiarlo: rifallo sui reel dei numeri, oppure sceglilo qui sotto e premi Attiva.',
+  dSpia:'Spia = i tre puntini in alto a destra: lampeggiano → numero preso · rosso fermo → settato · rosso che lampeggia → lo spettatore non risponde', dMin:' min', dOre:' h', dPoco:'meno di 1 min'
 } : {
   sub:'Subscribe', subOn:'Subscribed', share:'Share', cmt:' comments', reply:'Reply', h:'h ago', d:'d ago',
   follow:'Follow', followOn:'Following', copy:'Copy link', msg:'Messages', more:'More', mln:'M', dec:'.',
@@ -726,6 +738,11 @@ var TX = IT ? {
   nolink:'No connection: try mobile data',
   copyBtn:'Copy spectator link', copied:'Link copied ✓', notCopied:'Not copied: press and hold the link above',
   codeErr:'3 to 10 letters or numbers, no spaces.', err:'Error: ', unmute:'Tap to unmute',
+  dLink:'Connection: ', dOk:'up', dNo:'DOWN (try mobile data)', dSpett:'Spectator: ', dSi:'connected', dAperta:'page open for ',
+  dNoSpett:'NOT connected', dNum:'Number: ', dNessuno:'none', dDecine:'tens ', dParte:'fires in {s} s if you stay on one reel',
+  dInviato:'sent, waiting for the spectator…', dRicevuto:'received by the spectator ✓', dCoinc:'Match: at your reel no. ', dMancano:' ({k} to go)', dPassata:' (passed)', dAlSuo:', at their reel no. ', dAudio:'Sound: ', dAcceso:'on', dSpento:'off',
+  dRifai:'To change it: enter it again on the number reels, or pick it below and press Activate.',
+  dSpia:'Indicator = the three dots, top right: blinking → number taken · steady red → set · blinking red → the spectator is not answering', dMin:' min', dOre:' h', dPoco:'under 1 min',
   // scritte fisse delle schermate (quelle italiane sono già scritte nella pagina)
   splash:'If this screen doesn’t go away, open the app from its link, not from the file.',
   homeSub:'digital mentalism studio', perf:'NEW PERFORMANCE',
@@ -1456,6 +1473,7 @@ function mountFeed(videos, onArrive){
   setTimeout(fitSlides, 1200);
 
   var curIdx = -1, vidTimer = null;
+  var n0 = videos.length, patchedAt = null;              // reel preparati all'apertura · dove è caduta l'ultima coincidenza
 
   function setActive(idx){
     if (idx === curIdx) return;
@@ -1513,17 +1531,24 @@ function mountFeed(videos, onArrive){
     },
     // COINCIDENZA: rimuove le slide dalla posizione di coincidenza in poi e
     // attacca i reel condivisi (identici per mago e spettatore via seed).
-    patch: function(fromIdx, count, condivisi, oddOne, filler){
+    patch: function(fromIdx, count, condivisi, oddOne, filler, base){
       var coincAbs = fromIdx + count - 1;
       var all = Array.prototype.slice.call(slidesEl.children);
-      for (var i=coincAbs;i<all.length;i++){ io.unobserve(all[i]); all[i].remove(); }
-      var seq = [];
-      // Numeri grandi: se la coincidenza cade oltre la fine del feed, allungo con
-      // reel di riempimento del PROPRIO gruppo (mai in comune con l'altro telefono)
-      // fino alla posizione esatta, così il conto dei reel resta corretto.
-      if (filler && filler.length){
-        for (var g=all.length; g<coincAbs; g++) seq.push(filler[(g-all.length) % filler.length]);
+      // Numero RIFATTO sullo stesso feed: dei reel comuni rimasti dalla coincidenza di prima, quelli da dopo il reel
+      // che ho davanti fino alla coincidenza nuova tornano reel MIEI. Altrimenti i due telefoni potrebbero
+      // combaciare prima del numero. Il reel che ho davanti non si tocca mai.
+      var cut = coincAbs;
+      if (patchedAt!==null) cut = Math.min(coincAbs, Math.max(fromIdx+1, (curIdx<0 ? 0 : curIdx)+1, patchedAt));
+      for (var i=cut;i<all.length;i++){ io.unobserve(all[i]); all[i].remove(); }
+      var seq = [], have = Math.min(all.length, cut);
+      // Il reel MIO che sta alla posizione g (mai in comune con l'altro telefono). Serve anche per i numeri grandi:
+      // se la coincidenza cade oltre la fine del feed, lo allungo fino alla posizione esatta e il conto resta giusto.
+      function proprio(g){
+        if (base && g<base.length) return base[g];
+        return (filler && filler.length) ? filler[(g-n0) % filler.length] : null;
       }
+      for (var g=have; g<coincAbs; g++){ var pr=proprio(g); if (pr) seq.push(pr); }
+      patchedAt = coincAbs;
       // Sequenza dei reel dalla coincidenza in poi (per l'effetto scenico):
       //  • coincAbs    = primo reel condiviso  → COINCIDE  ("esattamente questo numero")
       //  • coincAbs+1  = reel DIVERSO (oddOne)  → non coincide ("non uno dopo…")
@@ -1778,6 +1803,12 @@ function markJoined(){
   var cs=$('code-status'); if(cs) cs.textContent=TX.joined;
   var ps=$('panel-status'); if(ps) ps.textContent=TX.joined;
 }
+function markLeft(){                                     // lo spettatore non si fa più sentire
+  _spettJoined = false;
+  ['code-dot','panel-dot'].forEach(function(id){ var d=$(id); if(d) d.classList.remove('live'); });
+  var cs=$('code-status'); if(cs) cs.textContent=TX.wait;
+  var ps=$('panel-status'); if(ps) ps.textContent=TX.wait2;
+}
 
 /* ═════════ MAGO ═════════ */
 // Conferma allo spettatore: gli rimando la sua ora insieme alla mia, così il suo
@@ -1786,14 +1817,22 @@ function rispondi(sub, msg){ sub.send({ type:'ack', id:msg.id, re:msg.ts, ts:Dat
 // Con un codice che non cambia, il telefono di una performance PASSATA potrebbe avere
 // la pagina ancora aperta. Conta solo una pagina aperta da poco (lo dice lei stessa,
 // col suo orologio) o già riconosciuta in questa sessione.
-var ETA_MAX = 15*60000, _noti = {};
-(function(){ var m=memLoad('noti', 120); if (m && m.ids) m.ids.forEach(function(i){ _noti[i]=1; }); })();
+// Lo spettatore di adesso è la pagina aperta PIÙ DI RECENTE fra quelle che si sono fatte sentire nell'ultimo
+// minuto. Una pagina rimasta aperta da prima, anche da ore, va benissimo se è l'unica viva (prove lunghe);
+// se ce n'è una più nuova conta la nuova (lo spettatore di adesso, non quello di prima).
+var VIVO_MS = 60000, _pres = {}, _spett = null;
 function accetta(msg){
-  if (!msg.id || _noti[msg.id]) return !!msg.id;
-  if (msg.eta!==undefined && !(msg.eta < ETA_MAX)) return false;
-  _noti[msg.id]=1; memSave('noti', { ids:Object.keys(_noti).slice(-30) });
-  return true;
+  if (!msg.id) return false;
+  var ora = Date.now(), p = _pres[msg.id], k;
+  if (!p) p = _pres[msg.id] = { nato: ora - (msg.eta||0) };
+  p.visto = ora;
+  if (msg.da!==undefined) p.da = msg.da;
+  _spett = null;
+  for (k in _pres) if (ora-_pres[k].visto < VIVO_MS && (!_spett || _pres[k].nato > _pres[_spett].nato)) _spett = k;
+  return msg.id === _spett;
 }
+function spettVivo(){ var p = _spett && _pres[_spett]; return (p && Date.now()-p.visto < VIVO_MS) ? p : null; }
+function presenza(){ var vivo=!!spettVivo(); if (vivo!==_spettJoined){ if (vivo) markJoined(); else markLeft(); } }
 function initMagoHome(){
   showView('view-home');
   $('btn-performance').onclick = function(){ showCodeScreen(mioCodice()); };
@@ -1803,7 +1842,7 @@ function goHome(){ memClear('codice'); location.href = location.pathname; }
 function showCodeScreen(code){
   showView('view-code'); precaricaInizio();
   var topic = codeToTopic(code);
-  _spettJoined = false;
+  _spettJoined = false; _pres = {}; _spett = null;       // codice (ri)aperto: si riparte da zero anche con chi è collegato
   $('code-dot').classList.remove('live');
   $('code-status').textContent = TX.wait;
 
@@ -1845,7 +1884,9 @@ function showCodeScreen(code){
     if (_spettJoined || Date.now()-t0<9000) return;
     $('code-status').textContent = sub.isUp() ? TX.wait : TX.nolink;
   }, 1500);
-  function chiudi(){ clearInterval(statoIv); sub.stop(); }
+  var chiIv = setInterval(function(){ sub.send({ type:'chi' }); }, 15000);
+  var presIv = setInterval(presenza, 3000);
+  function chiudi(){ clearInterval(statoIv); clearInterval(chiIv); clearInterval(presIv); sub.stop(); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); });
   $('enter-feed-btn').onclick = function(){ chiudi(); initMagoFeed(code); };
 }
@@ -1860,24 +1901,29 @@ function initMagoFeed(code){
   var videos = tutti.slice(0, CONFIG.feedLungo);
   var mFill  = tutti.slice(CONFIG.feedLungo);            // riserva per i numeri grandi: la fila continua
 
-  var armed=false, selectedNum=null, coincIdx=null, flashed=false, idleTimer=null;
-  var dot = $('mago-dot');   // il triangolino bianco dentro il logo in alto a sinistra
-  // Stati della spia: 'off' = triangolino normale, 'blink' = armato (conto alla
-  // rovescia, poi attesa della conferma), 'ready' = lo spettatore ha ricevuto (fisso).
+  var armed=false, selectedNum=null, coincIdx=null, flashed=false, idleTimer=null, idleEnd=0;
+  // Tastierino: vivo all'inizio; quando una coincidenza parte si spegne finché resto su quel reel (lì i tocchi
+  // tornano tocchi normali: pausa e ripresa) e si riaccende appena cambio reel, così il numero si può rifare.
+  var kpOn=true, spentIdx=-1;
+  var dot = $('mago-dot'), ic = $('mago-ic') || dot;      // la spia: i tre puntini in alto a destra
+  // Stati della spia: 'off' = tre puntini normali · 'blink' = numero preso, conto alla rovescia (lampeggiano piano)
+  // · 'sent' = partita, aspetto lo spettatore (centro rosso, lampeggio veloce) · 'ready' = ricevuta (centro rosso, fermo).
   function spy(state){
-    dot.classList.remove('spy-blink','spy-ready');
-    dot.style.opacity='';
-    if (state==='blink') dot.classList.add('spy-blink');
-    else if (state==='ready') dot.classList.add('spy-ready');
+    [ic, dot].forEach(function(el){
+      el.classList.remove('spy-blink','spy-sent','spy-ready');
+      if (state!=='off') el.classList.add('spy-'+state);
+    });
+    ic.style.opacity='';
   }
   spy('off');
 
   var feed = mountFeed(videos, function(i){
     if (armed) resetIdle();
     if (coincIdx!==null && i>=coincIdx && !flashed){ flashed=true; hideDot(); }
+    if (!kpOn && i!==spentIdx) kpOn=true;                 // ho cambiato reel: il numero si può rifare
     // Sui reel del tastierino la colonna delle icone lascia passare i tocchi
     // (sui telefoni stretti gli oggetti della terza colonna le finiscono sotto).
-    var onKp = coincIdx===null && kpIdx.indexOf(i)>=0;
+    var onKp = kpVivo(i, $('slides').children[i]);
     var vf = $('view-feed'); if (vf) vf.classList.toggle('kp', onKp);
     // Conferma mascherata: sui reel del tastierino il contatore dei like mostra
     // il numero impostato finora (sparisce da solo una volta armata e lasciato il reel).
@@ -1891,30 +1937,53 @@ function initMagoFeed(code){
     }
   });
 
+  // Un reel dei numeri è «vivo» (prende le cifre) solo se sta PRIMA della coincidenza in corso: se la coincidenza gli
+  // è caduta addosso, o prima, è un reel come gli altri e lì un tocco è solo una pausa.
+  function kpVivo(i, sl){ return kpOn && !!sl && sl.dataset.kp!==undefined && (coincIdx===null || i<coincIdx); }
   function hideDot(){ clearTimeout(idleTimer); spy('off'); }
   function resetIdle(){
     clearTimeout(idleTimer);
     spy('blink');
+    idleEnd = Date.now() + CONFIG.idleActivate;
     idleTimer = setTimeout(doActivate, CONFIG.idleActivate);
   }
   function doActivate(){
     if (!armed || selectedNum===null) return;
     armed=false;
-    spy('blink');                                        // resta acceso fino alla conferma
+    spy('sent');                                         // partita: rosso che lampeggia finché lo spettatore non risponde
     var vf0 = $('view-feed'); if (vf0) vf0.classList.remove('kp');
     // via la conferma mascherata: il contatore torna il numero del reel
     var cs = currentSlide(); if (cs) $('ov-likes').textContent = ytNum(cs.dataset.likes);
     var fromIdx = feed.getIdx();
     coincIdx = fromIdx + selectedNum - 1;
+    kpOn=false; spentIdx=fromIdx; kpTens=null; kpUnits=null;   // numero consumato: il prossimo si scrive da capo
     // reel "diverso": il reel del mago che sarebbe venuto comunque a quel punto (mai uguale a quello dello spettatore)
-    feed.patch(fromIdx, selectedNum, condivisiDi(code, run), tutti[(coincIdx+1) % tutti.length], mFill);
+    feed.patch(fromIdx, selectedNum, condivisiDi(code, run), tutti[(coincIdx+1) % tutti.length], mFill, tutti);
+    segnaCoinc();
     actT0 = Date.now(); actN = selectedNum; sendActivate();
   }
   // L'attivazione viene ripetuta finché il telefono dello spettatore non risponde
-  // "ricevuto". La spia continua a lampeggiare e si ferma SOLO a conferma arrivata.
+  // "ricevuto". Fino ad allora il puntino rosso lampeggia; si ferma SOLO a conferma arrivata.
   // `late` dice da quanto è partito il conto: se il messaggio arriva in ritardo,
   // lo spettatore conta lo stesso dal reel su cui era in quel momento.
-  var run=newId(), actT0=0, actN=0, tries=0, confirmed=false, actT=null;
+  // Il numero di serie della performance decide quali reel escono alla coincidenza. Lo scelgo in modo che il reel
+  // della coincidenza non sia uno degli ultimi usciti su questo telefono: chi ha già visto il gioco non rivede lo stesso.
+  function letti(){ try { var v=JSON.parse(localStorage.getItem('ur_coinc')||'[]'); return (v && v.length) ? v : []; } catch(e){ return []; } }
+  function corsa(){
+    var visti=letti(), r, k=0;
+    do { r=newId(); k++; } while (k<60 && visti.indexOf(condivisiDi(code, r)[0].video)>=0);
+    return r;
+  }
+  function segnaCoinc(){
+    try { var v=letti(); v.push(condivisiDi(code, run)[0].video); localStorage.setItem('ur_coinc', JSON.stringify(v.slice(-6))); } catch(e){}
+  }
+  var run=corsa(), actT0=0, actN=0, tries=0, confirmed=false, confBy=null, actT=null, spettDa=null;
+  // Un altro numero dopo una coincidenza già partita (dai reel dei numeri o dal pannello): si ricomincia da qui,
+  // con una corsa nuova. Lo spettatore la riconosce dal numero di serie e riparte anche lui.
+  function nuovaCorsa(){
+    clearTimeout(actT); clearTimeout(idleTimer);
+    run=corsa(); actT0=0; actN=0; tries=0; confirmed=false; confBy=null; coincIdx=null; flashed=false; spettDa=null;
+  }
   function sendActivate(){
     if (confirmed) return;
     tries++;
@@ -1927,8 +1996,8 @@ function initMagoFeed(code){
   // Sul reel delle decine un tocco imposta la prima cifra, su quello delle
   // unità la seconda. Quando il numero è completo e valido, arma la
   // coincidenza esattamente come il pulsante del pannello. Ritoccare una
-  // cifra ricalcola il numero. Il pallino dà la conferma: un lampeggio breve
-  // per una cifra, lampeggio continuo quando è armato, doppio se non valido.
+  // cifra ricalcola il numero. I tre puntini danno la conferma: un lampeggio breve
+  // per una cifra, lampeggio continuo quando il numero è preso, doppio se non valido.
   var kpTens=null, kpUnits=null, blipT=null;
   // Numero impostato finora, scritto come un contatore di like di YouTube:
   // solo decine → "3K"; completo → 37 "3,7K", 30 "3K", 7 "700", 99 "9,9K".
@@ -1940,7 +2009,7 @@ function initMagoFeed(code){
     var k = n/1000; return (k%1 ? String(k).replace('.', TX.dec) : String(k)) + 'K';
   }
   function kpShowMask(){
-    if (!CONFIG.keypadMask || coincIdx!==null) return;
+    if (!CONFIG.keypadMask || !kpOn) return;
     var m = kpMask(); if (m!==null) $('ov-likes').textContent = m;
   }
   // Dal punto toccato alla cifra: tengo conto di come il filmato riempie lo schermo (object-fit: cover).
@@ -1953,11 +2022,11 @@ function initMagoFeed(code){
   function blip(times){
     if (armed) return;                                   // sta già lampeggiando
     var n = times||1, k = 0;
-    clearTimeout(blipT); spy('off');
-    (function step(){                                    // il triangolino si spegne e riaccende
-      dot.style.opacity = (k%2===0) ? '0.06' : '1';
+    clearTimeout(blipT);
+    (function step(){                                    // i tre puntini si spengono e si riaccendono (lo stato della spia resta com'era)
+      ic.style.opacity = (k%2===0) ? '0.06' : '1';
       k++;
-      if (k < n*2) blipT = setTimeout(step, 260); else dot.style.opacity='';
+      if (k < n*2) blipT = setTimeout(step, 260); else ic.style.opacity='';
     })();
     try { if (navigator.vibrate) navigator.vibrate(15); } catch(e){}
   }
@@ -1968,6 +2037,7 @@ function initMagoFeed(code){
       if (armed){ armed=false; hideDot(); }
       blip(2); return;
     }
+    if (actT0) nuovaCorsa();                             // numero rifatto dopo una coincidenza già partita
     selectedNum = n;                                     // come dal pannello
     var bs = document.querySelectorAll('.num-btn');
     for (var k=0;k<bs.length;k++) bs[k].classList.toggle('sel', parseInt(bs[k].textContent,10)===n);
@@ -1977,10 +2047,9 @@ function initMagoFeed(code){
   }
   _kpTap = function(x, y){
     var idx = feed.getIdx(), cur = $('slides').children[idx];
-    if (coincIdx!==null) return false;                   // già scattata: tornano reel normali
-    var pos = kpIdx.indexOf(idx);
-    if (pos < 0) return false;                           // non è un reel del tastierino
-    var kc = KP[pos], d = null;
+    if (!kpVivo(idx, cur)) return false;                 // non è un reel dei numeri, o lì adesso il tocco è un tocco normale
+    var pos = +cur.dataset.kp, kc = KP[pos], d = null;
+    if (!kc) return false;
     if (kc.kind!=='video'){
       var sl = $('slides').children[idx];
       d = (sl && sl._pad) ? sl._pad.tap(x, y) : null;   // risponde al tocco e dice la cifra
@@ -2014,9 +2083,34 @@ function initMagoFeed(code){
     })(n);
   }
   $('activate-btn').disabled=true;
-  $('activate-btn').onclick=function(){ if(!selectedNum)return; kpTens=null; kpUnits=null; armed=true; closePanel(); resetIdle(); };
+  $('activate-btn').onclick=function(){ if(!selectedNum)return; if (actT0) nuovaCorsa(); kpTens=null; kpUnits=null; armed=true; closePanel(); resetIdle(); };
 
-  function openPanel(){ _fkAt = Date.now(); $('control-panel').classList.add('open'); }
+  // Stato scritto in chiaro nel pannello: collegamento, spettatore, numero, audio. Serve a capire al volo cosa sta succedendo.
+  function quanto(ms){ var m=Math.floor(ms/60000); return m<1 ? TX.dPoco : m<90 ? m+TX.dMin : Math.round(m/60)+TX.dOre; }
+  function diag(){
+    var el=$('panel-diag'); if (!el) return;
+    var p=spettVivo(), r=[], n;
+    r.push(TX.dLink + (sub.isUp() ? TX.dOk : TX.dNo));
+    r.push(TX.dSpett + (p ? TX.dSi + ' · ' + TX.dAperta + quanto(Date.now()-p.nato) : TX.dNoSpett));
+    if (armed) n = selectedNum + ' · ' + TX.dParte.replace('{s}', Math.max(0, Math.ceil((idleEnd-Date.now())/1000)));
+    else if (actT0 && !confirmed) n = actN + ' · ' + TX.dInviato;
+    else if (actT0) n = actN + ' · ' + TX.dRicevuto;
+    else n = (kpTens!==null ? TX.dDecine + kpTens : TX.dNessuno);
+    r.push(TX.dNum + n);
+    if (actT0 && coincIdx!==null){
+      var manca = coincIdx - feed.getIdx();
+      r.push(TX.dCoinc + (coincIdx+1) + (manca>0 ? TX.dMancano.replace('{k}', manca) : manca<0 ? TX.dPassata : '') +
+             (spettDa!==null ? TX.dAlSuo + (spettDa+actN) : ''));
+    }
+    if (actT0) r.push(TX.dRifai);
+    var bt=$('build-tag');
+    r.push(TX.dAudio + (_audio.acceso ? TX.dAcceso : TX.dSpento) + (bt ? ' · ' + bt.textContent : ''));
+    r.push(TX.dSpia);
+    el.textContent = r.join('\n');
+  }
+  setInterval(function(){ if ($('control-panel').classList.contains('open')) diag(); }, 1000);
+
+  function openPanel(){ _fkAt = Date.now(); diag(); $('control-panel').classList.add('open'); }
   function closePanel(){ $('control-panel').classList.remove('open'); }
   _discTap = tripleTap(openPanel);
   bindSecret('home-zone', goHome);
@@ -2028,16 +2122,33 @@ function initMagoFeed(code){
   sub.start(function(msg){
     if (msg.type==='join'){
       rispondi(sub, msg);
-      if (accetta(msg)){ markJoined(); if (actT0 && !confirmed) sendActivate(); }   // era rimasto indietro: glielo rimando subito
+      if (accetta(msg)){
+        markJoined();
+        if (actT0){
+          // Nessuno ha ancora risposto a questa coincidenza: era rimasto indietro, gliela rimando subito.
+          if (!confirmed) sendActivate();
+          // Aveva risposto un'ALTRA pagina (una rimasta aperta da prima, o lui stesso prima di riscrivere il link).
+          // Se la performance è ancora in corso (non ho superato il reel della coincidenza) la rimando a lui, e la
+          // spia torna ad aspettare LUI. Se è finita, chi arriva adesso parte pulito.
+          else if (confBy!==msg.id && coincIdx!==null && feed.getIdx()<=coincIdx){
+            confirmed=false; tries=0; spettDa=null; if (!flashed) spy('sent');
+            sendActivate();
+          }
+        }
+      }
     }
-    if (msg.type==='armed' && msg.run===run && !confirmed && accetta(msg)){
-      confirmed=true; clearTimeout(actT);
+    if (msg.type==='armed' && msg.run===run && (!confirmed || confBy!==msg.id) && accetta(msg)){
+      confirmed=true; confBy=msg.id; clearTimeout(actT);
+      spettDa = msg.da!==undefined ? msg.da : null;
       if (!flashed) spy('ready');
     }
   }, function(){
     sub.send({ type:'chi' });
     if (actT0 && !confirmed) sendActivate();
   });
+  // Ogni 20 secondi chiedo «chi c'è?»: così so se lo spettatore è ancora lì (schermo spento, pagina chiusa…).
+  setInterval(function(){ sub.send({ type:'chi' }); }, 20000);
+  setInterval(presenza, 3000);
   // Se il telefono va in background e torna, riapro subito il collegamento.
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
 }
@@ -2062,7 +2173,7 @@ function initSpettFeed(code){
   var ready  = !old;
   function save(){ if (ready) memSave('spett', { code:code, id:myId, nato:nato, act:act, idx:feed.getIdx() }); }
   var feed = mountFeed(videos, function(i){ if (!ready) return; hist.push({ t:Date.now(), i:i }); save(); });
-  function apply(){ feed.patch(act.from, act.n, condivisiDi(code, act.run), miei[(act.from+act.n) % miei.length], sFill); }
+  function apply(){ feed.patch(act.from, act.n, condivisiDi(code, act.run), miei[(act.from+act.n) % miei.length], sFill, miei); }
   if (old){
     if (act) apply();
     var back = function(){ feed.goTo(old.idx); };
@@ -2101,7 +2212,7 @@ function initSpettFeed(code){
       apply(); save(); confirm();
     }
   }, join);
-  function confirm(){ sub.send({ type:'armed', id:myId, run:act.run, eta:Date.now()-nato }); }
+  function confirm(){ sub.send({ type:'armed', id:myId, run:act.run, eta:Date.now()-nato, da:act.from }); }
   document.addEventListener('visibilitychange', function(){ if(!document.hidden) sub.reconnect(); keepAwake(); });
 }
 
