@@ -398,7 +398,7 @@
       </div>
       <button id="prova-btn" class="prova-btn"></button>
       <div class="prova-nota" data-t="provaNota">In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.</div>
-      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · FERMO28</div>
+      <div style="margin-top:16px;font-size:11px;color:rgba(255,255,255,0.4);letter-spacing:1.5px;" id="build-tag">build · ZERO29</div>
     </div>
   </div>
 
@@ -730,7 +730,10 @@ var CONFIG = {
   keypadPause:  true,
   // Modalità prova accesa per chi apre l'app la prima volta: sul feed del mago compare scritto in grande cosa sta
   // succedendo. Finché l'app è in prova resta true; PRIMA DI VENDERLA va messa false (ognuno la accende se vuole).
-  prova:        true
+  prova:        true,
+  // Da dove parte il conto. true: il reel su cui si è fermi quando il numero si setta vale 0, e il reel uguale arriva
+  // dopo tanti scorrimenti quanti ne dice il numero. false (com'era prima): quel reel vale 1.
+  daZero:       true
 };
 
 // Costanti derivate (per comodità interna — non modificare).
@@ -769,7 +772,7 @@ var TX = IT ? {
   provaNota:'In prova, sul feed compare scritto in grande cosa sta succedendo. Spegnila prima di esibirti.',
   pNiente:'Nessun numero', pGuida:'reel 5 cupcake = decine · reel 6 gatti = unità · vale dove tocchi, oppure da dove parte il dito quando scorri avanti · ultima fila = 0',
   pDecine:'Decine: {d} · ora le unità, sui gatti (reel 6)', pPreso:'Numero {n} preso · resta fermo: {s} s',
-  pPartito:'{n} partito · lo spettatore NON risponde', pSettato:'{n} SETTATO ✓ · questo reel è l’1', pConta:'Sei al {k} di {n}',
+  pPartito:'{n} partito · lo spettatore NON risponde', pSettato:'{n} SETTATO ✓ · questo reel è l’1', pSettato0:'{n} SETTATO ✓ · questo reel è lo 0', pConta:'Sei al {k} di {n}',
   pEcco:'{n} di {n} · questo è il reel UGUALE', pDiverso:'Questo è il reel diverso (apposta)', pPoi:'Da qui in poi tutti uguali',
   pIndietro:'{n} settato · il conto parte dal reel {r}', pLui:'spettatore al {k} di {n}', pSpettSi:'spettatore collegato ✓', pSpettNo:'spettatore NON collegato',
   pReel:'reel ', pProva:'MODALITÀ PROVA', pZero:'Lo 0 da solo non è un numero', pNoDec:'Decine NON lette: torna al reel 5 e rifalle', pNoUni:'Unità NON lette: torna al reel 6 e rifalle', pResta:' · resta valido il {n}', dIgnota:'una cifra non è stata letta, rifalla', pNonVivo:'Numero appena partito da questo reel: qui il tocco è solo una pausa',
@@ -790,7 +793,7 @@ var TX = IT ? {
   provaNota:'In rehearsal mode the feed shows, in large type, what is happening. Turn it off before you perform.',
   pNiente:'No number', pGuida:'reel 5 cupcakes = tens · reel 6 cats = units · it counts where you tap, or where your finger starts when you swipe forward · bottom row = 0',
   pDecine:'Tens: {d} · now the units, on the cats (reel 6)', pPreso:'Number {n} taken · stay still: {s} s',
-  pPartito:'{n} sent · the spectator is NOT answering', pSettato:'{n} SET ✓ · this reel is number 1', pConta:'You are at {k} of {n}',
+  pPartito:'{n} sent · the spectator is NOT answering', pSettato:'{n} SET ✓ · this reel is number 1', pSettato0:'{n} SET ✓ · this reel is number 0', pConta:'You are at {k} of {n}',
   pEcco:'{n} of {n} · this is the MATCHING reel', pDiverso:'This is the different reel (on purpose)', pPoi:'From here on they all match',
   pIndietro:'{n} set · the count starts at reel {r}', pLui:'spectator at {k} of {n}', pSpettSi:'spectator connected ✓', pSpettNo:'spectator NOT connected',
   pReel:'reel ', pProva:'REHEARSAL MODE', pZero:'0 alone is not a number', pNoDec:'Tens NOT read: go back to reel 5 and redo them', pNoUni:'Units NOT read: go back to reel 6 and redo them', pResta:' · {n} is still set', dIgnota:'a digit was not read, redo it', pNonVivo:'The number has just started from this reel: here a tap is only a pause',
@@ -1957,6 +1960,7 @@ function showCodeScreen(code){
 
 function initMagoFeed(code){
   showView('view-feed'); _inShow=true; keepAwake();
+  var ZERO = CONFIG.daZero ? 1 : 0;                      // 1: il reel dove il numero si setta vale 0 · 0: vale 1
   var topic = codeToTopic(code);
   // I reel del mago, con i due del tastierino (decine e unità) al loro posto.
   var KP = CONFIG.keypad || [];
@@ -1999,13 +2003,13 @@ function initMagoFeed(code){
     else if (armed){ t=TX.pPreso.replace('{n}', selectedNum).replace('{s}', Math.max(0, Math.ceil((idleEnd-Date.now())/1000))); col='giallo'; }
     else if (kpTens!==null){ t=TX.pDecine.replace('{d}', kpTens); col='giallo'; }
     else if (actT0 && coincIdx!==null){
-      var k = i-(coincIdx-actN+1)+1;                      // a che numero del conto sono
+      var k = i-coincIdx+actN, k0 = 1-ZERO;               // a che numero del conto sono · il numero del reel dove si è settato (0, oppure 1)
       if (!confirmed){ t=TX.pPartito.replace('{n}', actN); col='rosso'; }
       else {
         col='verde';
-        t = k<1 ? TX.pIndietro.replace('{n}', actN).replace('{r}', coincIdx-actN+2)
+        t = k<k0 ? TX.pIndietro.replace('{n}', actN).replace('{r}', coincIdx-actN+2-ZERO)
           : k===actN ? TX.pEcco.replace(/\{n\}/g, actN)
-          : k===1 ? TX.pSettato.replace('{n}', actN)
+          : k===k0 ? (ZERO ? TX.pSettato0 : TX.pSettato).replace('{n}', actN)
           : k<actN ? TX.pConta.replace('{k}', k).replace('{n}', actN)
           : k===actN+1 ? TX.pDiverso : TX.pPoi;
         if (spettK!==null){ s.push(TX.pLui.replace('{k}', spettK).replace('{n}', actN)); lui=true; }
@@ -2069,11 +2073,11 @@ function initMagoFeed(code){
     // via la conferma mascherata: il contatore torna il numero del reel
     var cs = currentSlide(); if (cs) $('ov-likes').textContent = ytNum(cs.dataset.likes);
     var fromIdx = feed.getIdx();
-    coincIdx = fromIdx + selectedNum - 1;
+    coincIdx = fromIdx + selectedNum - 1 + ZERO;         // il reel uguale: con ZERO, tanti scorrimenti quanti ne dice il numero
     kpOn=false; spentIdx=fromIdx; kpTens=null; kpUnits=null;   // numero consumato: il prossimo si scrive da capo
     kpCand=null; kpScorri=null; kpPrima=null; ignota=[false,false]; rifaccio=false;   // e un gesto rimasto a metà non conta più
     // reel "diverso": il reel del mago che sarebbe venuto comunque a quel punto (mai uguale a quello dello spettatore)
-    feed.patch(fromIdx, selectedNum, condivisiDi(code, run), tutti[(coincIdx+1) % tutti.length], mFill, tutti);
+    feed.patch(fromIdx, selectedNum + ZERO, condivisiDi(code, run), tutti[(coincIdx+1) % tutti.length], mFill, tutti);
     segnaCoinc();
     nota('partito il '+selectedNum+' dal reel '+(fromIdx+1));
     actT0 = Date.now(); actN = selectedNum; sendActivate();
@@ -2104,7 +2108,7 @@ function initMagoFeed(code){
     if (confirmed) return;
     tries++;
     clearTimeout(actT);
-    sub.send({ type:'activate', n:actN, run:run, late:Date.now()-actT0, ts:Date.now(), prova:_prova ? 1 : 0 });
+    sub.send({ type:'activate', n:actN + ZERO, run:run, late:Date.now()-actT0, ts:Date.now(), prova:_prova ? 1 : 0 });   // (n contato da 1, come lo capisce lo spettatore)
     if (tries<60) actT = setTimeout(sendActivate, tries<8 ? 1500 : 5000);
   }
 
@@ -2345,7 +2349,7 @@ function initMagoFeed(code){
     if (actT0 && coincIdx!==null){
       var manca = coincIdx - feed.getIdx();
       r.push(TX.dCoinc + (coincIdx+1) + (manca>0 ? TX.dMancano.replace('{k}', manca) : manca<0 ? TX.dPassata : '') +
-             (spettDa!==null ? TX.dAlSuo + (spettDa+actN) : ''));
+             (spettDa!==null ? TX.dAlSuo + (spettDa+actN+ZERO) : ''));
     }
     if (actT0) r.push(TX.dRifai);
     var bt=$('build-tag');
@@ -2369,7 +2373,7 @@ function initMagoFeed(code){
 
   var sub = createChannel(topic);
   sub.start(function(msg){
-    if (msg.type==='pos' && msg.run===run && msg.id===_spett) spettK = msg.k;   // modalità prova: a che numero è lo spettatore
+    if (msg.type==='pos' && msg.run===run && msg.id===_spett) spettK = msg.k - ZERO;   // modalità prova: a che numero è lo spettatore (lui conta da 1)
     if (msg.type==='join'){
       rispondi(sub, msg);
       if (accetta(msg)){
